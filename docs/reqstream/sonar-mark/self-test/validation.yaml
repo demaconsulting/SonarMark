@@ -19,6 +19,17 @@ sections:
                   - Validation_Run_DefaultContext_OutputsValidationHeader
                   - Validation_Run_FourInternalTests_ReportsFourPassedTests
 
+              - id: SonarMark-Validation-InformationTable
+                title: >-
+                  The self-validation report shall print its system information table with the header,
+                  separator, and every row at the same width.
+                justification: |
+                  The information table is read as Markdown and as plain text in CI logs. A row wider
+                  than the others (for example a long OS description) breaks the alignment, so both
+                  columns are as wide as their longest entry.
+                tests:
+                  - Validation_Run_InformationTable_AllRowsHaveSameWidth
+
               - id: SonarMark-Validation-Depth
                 title: The self-validation report shall respect the configured report depth.
                 justification: |
@@ -40,6 +51,8 @@ sections:
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
                   - Validation_Run_WithXmlResultsFile_WritesJUnitFile
+                  - Validation_Run_WithResultsFileInMissingFolder_WritesFile
+                  - Validation_Run_WithResultsFolderBlockedByFile_ReportsError
 
               - id: SonarMark-Validation-TrxFormat
                 title: The tool shall support TRX format for test results.

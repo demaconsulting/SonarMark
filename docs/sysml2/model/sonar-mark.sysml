@@ -8,6 +8,7 @@ package SonarMark {
     public import SonarMark_SonarIntegrationSubsystem::*;
     public import SonarMark_ReportGenerationSubsystem::*;
     public import SonarMark_SelfTestSubsystem::*;
+    public import SonarMark_UtilitiesSubsystem::*;
 
     doc
     /*
@@ -30,6 +31,7 @@ package SonarMark {
         part sonarIntegration : SonarIntegrationSubsystem;
         part reportGeneration : ReportGenerationSubsystem;
         part selfTest : SelfTestSubsystem;
+        part utilities : UtilitiesSubsystem;
 
         part testResults : TestResults;
         part helpCards : HelpCards;

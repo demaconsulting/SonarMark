@@ -46,6 +46,13 @@ against a known-good model fixture as part of its built-in self-test suite.
 
 **Expected**: Exits 0 and produces a non-empty SVG file for the fixture's declared view.
 
+#### SysML2Tools_DesignDiagramsSvg
+
+**Scenario**: After `dotnet sysml2tools render` in the build-docs job, FileAssert checks `docs/design/generated/` for
+the SVG file of every view declared in `design-views.sysml` (including `ToolchainView.svg`).
+
+**Expected**: Each SVG file exists, is at least 100 bytes, and has one `svg` root element.
+
 ### Acceptance Criteria
 
 N/A - Acceptance criteria are managed at the system integration level. This OTS item is considered

@@ -181,3 +181,27 @@ delegate exposes the same delegate via `context.HttpClientFactory`, confirming t
 the HTTP client used for SonarQube/SonarCloud communication instead of it always being constructed
 internally.
 This scenario is tested by `Context_Create_WithHttpClientFactory_ExposesFactory`.
+
+**UnknownArgumentMessageHasNoParameterName**: An unknown argument throws `ArgumentException` whose message
+is exactly `Unsupported argument '--unknown'`, with no `(Parameter 'args')` suffix.
+This scenario is tested by `Context_Create_UnknownArgument_MessageHasNoParameterName`.
+
+**LogFlagFollowedByOptionThrowsArgumentException**: `--log --silent` reports
+`--log requires a filename argument` instead of taking `--silent` as the file name.
+This scenario is tested by `Context_Create_LogFlagFollowedByOption_ThrowsArgumentException`.
+
+**DepthFlagFollowedByOptionThrowsArgumentException**: `--depth --silent` reports
+`--depth requires a depth argument`.
+This scenario is tested by `Context_Create_DepthFlagFollowedByOption_ThrowsArgumentException`.
+
+**ResultsFlagWithDashPrefixedValueSetsResultsFile**: `--results -results.trx` takes `-results.trx` as the
+file name, because it is not one of the tool's own options.
+This scenario is tested by `Context_Create_ResultsFlagWithDashPrefixedValue_SetsResultsFile`.
+
+**LogFileInMissingFolderCreatesLogFile**: `--log` below a folder that does not exist creates the folder
+and the log file, and the written line appears in it.
+This scenario is tested by `Context_Create_LogFileInMissingFolder_CreatesLogFile`.
+
+**LogFolderBlockedByFileThrowsInvalidOperationException**: `--log` below an existing file throws
+`InvalidOperationException` with the usual `Failed to open log file` message.
+This scenario is tested by `Context_Create_LogFolderBlockedByFile_ThrowsInvalidOperationException`.

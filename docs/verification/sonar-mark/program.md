@@ -93,3 +93,28 @@ This scenario is tested by `Program_Run_WithToken_AddsAuthorizationHeaderToServe
 appended to the SonarQube API URL, confirming that branch filtering is passed through to
 `GetQualityResultByBranchAsync`.
 This scenario is tested by `Program_Run_WithBranchFlag_IncludesBranchInServerRequest`.
+
+**ReportFileInMissingFolderWritesReport**: `Program.Run` with `--report` below a folder that does not exist
+creates the folder and the report, and the exit code stays 0.
+This scenario is tested by `Program_Run_WithReportFileInMissingFolder_WritesReport`.
+
+**ReportFolderBlockedByFileReportsError**: `Program.Run` with `--report` below an existing file reports
+`Error: Failed to write report:` through the context and sets exit code 1.
+This scenario is tested by `Program_Run_WithReportFolderBlockedByFile_ReportsError`.
+
+**MainWithInvalidArgsReportsErrorWithoutParameterName**: `Program.Main` with an unknown argument prints
+exactly `Error: Unsupported argument '--invalid-argument'` and returns 1.
+This scenario is tested by `Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName`.
+
+**MainWithBlockedLogFolderReportsErrorAndReturnsOne**: `Program.Main` with `--log` below an existing file
+prints one `Error: Failed to open log file` line and returns 1 instead of crashing.
+This scenario is tested by `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne`.
+
+**IsExpectedErrorExpectedFailureReturnsTrue**: `Program.IsExpectedError` returns `true` for argument,
+operation, file-system (including `IOException` subclasses), bad-data, JSON, and HTTP exceptions, so they
+take the `Error:` path of `Main`.
+This scenario is tested by `Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.
+
+**IsExpectedErrorUnexpectedFailureReturnsFalse**: `Program.IsExpectedError` returns `false` for a
+programming fault such as `NullReferenceException`, which stays on the unexpected-error path.
+This scenario is tested by `Program_IsExpectedError_UnexpectedFailure_ReturnsFalse`.

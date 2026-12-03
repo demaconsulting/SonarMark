@@ -30,4 +30,13 @@ package SonarMarkDesignViews {
     view SelfTestView {
         expose SelfTestSubsystem;
     }
+
+    view UtilitiesView {
+        expose UtilitiesSubsystem;
+    }
+
+    view ToolchainView : InterconnectionView {
+        expose OtsTools::Toolchain;
+        filter not (@SysML::Documentation);
+    }
 }

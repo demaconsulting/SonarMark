@@ -241,3 +241,37 @@ sections:
           - IntegrationTest_DepthWithoutValue_ShowsError
           - IntegrationTest_DepthWithInvalidValue_ShowsError
           - IntegrationTest_DepthWithZero_ShowsError
+
+      - id: SonarMark-Core-ErrorReporting
+        title: >-
+          The system shall report an expected failure, such as an invalid argument or a file that
+          cannot be written, as an `Error:` message with exit code 1 instead of crashing.
+        justification: |
+          A one-line message that names the problem lets users correct their input, and exit
+          code 1 lets CI/CD pipelines detect the failure. A stack trace or a runtime crash code
+          hides the cause and looks like a defect in the tool.
+        tags: [system]
+        children:
+          - SonarMark-Program-ExpectedErrors
+          - SonarMark-Cli-Context-ArgumentErrors
+        tests:
+          - IntegrationTest_InvalidArgument_ShowsError
+          - IntegrationTest_ValidateWithResultsFolderBlockedByFile_ShowsError
+
+      - id: SonarMark-Core-OutputFolder
+        title: >-
+          The system shall create the missing folder of a log, results, or report file before
+          writing it, and report an error with exit code 1 when the folder cannot be created.
+        justification: |
+          Users and CI pipelines commonly direct output into a folder that a later step collects,
+          such as `artifacts/logs/`. Creating the folder is the conventional behavior of
+          command-line tools; failing would lose the run's evidence.
+        tags: [system]
+        children:
+          - SonarMark-Utilities-OutputFolder
+          - SonarMark-Cli-Context-LogFile-Open
+          - SonarMark-Validation-Results
+          - SonarMark-Program-Markdown
+        tests:
+          - IntegrationTest_ValidateWithResultsInMissingFolder_WritesResults
+          - IntegrationTest_ValidateWithResultsFolderBlockedByFile_ShowsError

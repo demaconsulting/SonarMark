@@ -31,14 +31,24 @@ N/A - `Program` is a static class with no instance fields or properties.
 - *Preconditions*: None.
 - *Postconditions*: All resources opened by `Context` are disposed before return.
 
-First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an
-option, so `Context.Create` would reject it; when the help command answers, `Main` returns its
-exit code. Otherwise creates a `Context` via `Context.Create(args)`, calls `Run`, and returns
-`context.ExitCode`.
-Catches `ArgumentException` (invalid arguments) and `InvalidOperationException` (runtime
-failures such as a failed file open) and prints their messages to stderr without a stack
-trace. Truly unexpected exceptions are printed to stderr and re-thrown so the OS or CI runner
-can produce an event log entry.
+First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an option, so `Context.Create`
+would reject it; when the help command answers, `Main` returns its exit code. Otherwise creates a `Context` via
+`Context.Create(args)`, calls `Run`, and returns `context.ExitCode`. Catches the expected failures that
+`IsExpectedError` names and prints their messages to stderr as `Error: {message}` without a stack trace. Truly
+unexpected exceptions are printed to stderr and re-thrown so the OS or CI runner can produce an event log entry.
+
+**IsExpectedError**: Classifies an exception that reached `Main`.
+
+- *Parameters*: `Exception ex` — the exception; must not be null.
+- *Returns*: `bool` — `true` for `ArgumentException`, `InvalidOperationException`,
+  `IOException` and its subclasses, `UnauthorizedAccessException`, `FormatException`,
+  `InvalidDataException`, `JsonException` (a malformed server response), and
+  `HttpRequestException` (an unreachable server); otherwise `false`.
+- *Preconditions*: None.
+- *Postconditions*: None; stateless and thread-safe.
+
+These failures come from what the user supplied or from the server the user named, so a one-line
+message and exit code 1 serve the user better than a stack trace and a runtime crash code.
 
 **PrintBanner**: Private method that writes the application banner (version string and copyright
 notice) to the output stream.
@@ -89,13 +99,13 @@ test injection path). When null, falls back to `new SonarQubeClient(context.Toke
 
 ### Error Handling
 
-`Main` catches `ArgumentException` and `InvalidOperationException` and returns exit code 1.
-Unexpected exceptions are printed to stderr and re-thrown. Inside `ProcessSonarAnalysis`,
-missing required parameters are reported via `context.WriteError` and the method returns
-early. `SonarQubeClient` fetch failures (`InvalidOperationException`) are caught and reported
-via `context.WriteError`. Report-write failures are caught with a generic `catch (Exception)`
-block and reported via `context.WriteError` — justified as a top-level I/O error handler to
-prevent crashing the process when the report cannot be written.
+`Main` catches the expected failures that `IsExpectedError` names and returns exit code 1. Unexpected exceptions are
+printed to stderr and re-thrown. Inside `ProcessSonarAnalysis`, missing required parameters are reported via
+`context.WriteError` and the method returns early. `SonarQubeClient` fetch failures (`InvalidOperationException`) are
+caught and reported via `context.WriteError`. Before the report is written, `PathHelpers.CreateParentDirectory` creates
+its missing folder. Report-write failures, including a folder that cannot be created, are caught with a generic
+`catch (Exception)` block and reported via `context.WriteError` — justified as a top-level I/O error handler to prevent
+crashing the process when the report cannot be written.
 
 ### Dependencies
 
@@ -105,6 +115,7 @@ prevent crashing the process when the report cannot be written.
 - **SonarQubeClient** — created by `ProcessSonarAnalysis` to fetch quality results.
 - **SonarQualityResult** — produced by `SonarQubeClient`; rendered to markdown by `ToMarkdown`.
 - **Validation** — invoked by `Run` when `context.Validate` is true.
+- **PathHelpers** — creates the missing folder of the report file before it is written.
 
 ### Callers
 

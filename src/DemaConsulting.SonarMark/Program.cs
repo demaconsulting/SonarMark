@@ -19,10 +19,12 @@
 // SOFTWARE.
 
 using System.Reflection;
+using System.Text.Json;
 using DemaConsulting.SonarMark.Cli;
 using DemaConsulting.SonarMark.ReportGeneration;
 using DemaConsulting.SonarMark.SelfTest;
 using DemaConsulting.SonarMark.SonarIntegration;
+using DemaConsulting.SonarMark.Utilities;
 
 namespace DemaConsulting.SonarMark;
 
@@ -68,18 +70,18 @@ internal static class Program
     ///         <see cref="Context.Create(string[])"/> would reject it. Its exit code is returned as is.
     ///     </para>
     ///     <para>
-    ///         Exception handling follows a two-tier strategy: anticipated operational failures
-    ///         (<see cref="ArgumentException"/> for invalid arguments, <see cref="InvalidOperationException"/>
-    ///         for runtime failures such as a failed file open) are caught and reported cleanly so CI runners
-    ///         receive a well-formed exit code. Truly unexpected exceptions are printed to
+    ///         Exception handling follows a two-tier strategy: expected failures (see
+    ///         <see cref="IsExpectedError"/>: invalid arguments, file, data, and server-communication
+    ///         failures) are caught and reported as <c>Error: {message}</c> so CI runners receive a
+    ///         well-formed exit code. Truly unexpected exceptions are printed to
     ///         <see cref="Console.Error"/> and re-thrown so the OS or CI event log can capture the full stack
     ///         trace — swallowing them would make root-cause analysis much harder.
     ///     </para>
     /// </remarks>
     /// <param name="args">Command line arguments.</param>
     /// <returns>
-    ///     Exit code: <c>0</c> on success; <c>1</c> when an <see cref="ArgumentException"/> or
-    ///     <see cref="InvalidOperationException"/> is caught; non-zero (OS-determined) when an unexpected
+    ///     Exit code: <c>0</c> on success; <c>1</c> when an expected failure (see
+    ///     <see cref="IsExpectedError"/>) is caught; non-zero (OS-determined) when an unexpected
     ///     <see cref="Exception"/> is re-thrown.
     /// </returns>
     /// <exception cref="Exception">
@@ -105,15 +107,9 @@ internal static class Program
             // Return the exit code from the context
             return context.ExitCode;
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (IsExpectedError(ex))
         {
-            // Print expected argument exceptions and return error code
-            Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Print expected operation exceptions and return error code
+            // Print expected failures (bad arguments, file, data, or server problems) and return error code
             Console.Error.WriteLine($"Error: {ex.Message}");
             return 1;
         }
@@ -124,6 +120,32 @@ internal static class Program
             throw;
         }
     }
+
+    /// <summary>
+    ///     Determines whether an exception is an expected failure that is reported as a plain error.
+    /// </summary>
+    /// <param name="ex">The exception that reached <see cref="Main"/>. Must not be null.</param>
+    /// <returns>
+    ///     <see langword="true"/> for argument and operation errors, file-system errors
+    ///     (<see cref="IOException"/> and its subclasses, <see cref="UnauthorizedAccessException"/>),
+    ///     bad-data errors (<see cref="FormatException"/>, <see cref="InvalidDataException"/>,
+    ///     <see cref="JsonException"/> from a malformed server response), and server-communication errors
+    ///     (<see cref="HttpRequestException"/>); otherwise <see langword="false"/>.
+    /// </returns>
+    /// <remarks>
+    ///     These failures come from what the user supplied (arguments, files, data) or from the server
+    ///     the user named, so a one-line <c>Error:</c> message and exit code 1 serve the user better than
+    ///     a stack trace and a runtime crash code. Stateless and thread-safe.
+    /// </remarks>
+    internal static bool IsExpectedError(Exception ex) =>
+        ex is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException
+            or FormatException
+            or InvalidDataException
+            or JsonException
+            or HttpRequestException;
 
     /// <summary>
     ///     Runs the program logic based on the provided context.
@@ -306,6 +328,9 @@ internal static class Program
             try
             {
                 var markdown = qualityResult.ToMarkdown(context.Depth);
+
+                // Create the folder of the report file when it does not exist, then write the file
+                PathHelpers.CreateParentDirectory(context.ReportFile);
                 File.WriteAllText(context.ReportFile, markdown);
                 context.WriteLine("Quality report generated successfully.");
             }

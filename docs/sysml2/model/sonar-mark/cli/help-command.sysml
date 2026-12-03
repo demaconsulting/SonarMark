@@ -15,5 +15,5 @@ package SonarMark_HelpCommand {
     }
 
     // Serves the help command from the cards embedded in the assembly
-    dependency HelpCommand to HelpCards;
+    dependency HelpCommand to OtsDependencies::HelpCards;
 }

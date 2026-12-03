@@ -233,4 +233,68 @@ public sealed class ValidationTests : IDisposable
             Console.SetError(originalError);
         }
     }
+
+    /// <summary>
+    ///     Test that the header, separator, and every row of the validation information table have the same width.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_InformationTable_AllRowsHaveSameWidth()
+    {
+        // Arrange - a log file to capture the silent context output
+        var logFile = Path.Combine(_testDirectory, "validation.log");
+        using (var context = Context.Create(["--silent", "--log", logFile]))
+        {
+            // Act - run validation, which writes the information table
+            Validation.Run(context);
+        }
+
+        // Assert - the header, separator, and all five value rows have one width
+        var rows = File.ReadAllLines(logFile).Where(line => line.StartsWith('|')).ToList();
+        Assert.Equal(7, rows.Count);
+        Assert.All(rows, row => Assert.Equal(rows[0].Length, row.Length));
+        Assert.StartsWith("| Information ", rows[0], StringComparison.Ordinal);
+        Assert.Contains(rows, row => row.StartsWith("| Time Stamp", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that Validation.Run writes the results file into a folder that does not exist yet.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithResultsFileInMissingFolder_WritesFile()
+    {
+        // Arrange - a TRX path below a folder that does not exist
+        var trxFile = Path.Combine(_testDirectory, "missing", "results", "validation.trx");
+        using var context = Context.Create(["--silent", "--results", trxFile]);
+
+        // Act - run validation with the results file in the missing folder
+        Validation.Run(context);
+
+        // Assert - the folder and the TRX file were created, and no error was reported
+        Assert.Contains("<TestRun", File.ReadAllText(trxFile));
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that Validation.Run reports an error and sets exit code 1 when the results folder cannot be created.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithResultsFolderBlockedByFile_ReportsError()
+    {
+        // Arrange - a file that stands where the folder of the results file must be, and a log to capture errors
+        var blockingFile = Path.Combine(_testDirectory, "blocking.txt");
+        var logFile = Path.Combine(_testDirectory, "validation.log");
+        File.WriteAllText(blockingFile, "not a folder");
+        var trxFile = Path.Combine(blockingFile, "validation.trx");
+        using (var context = Context.Create(["--silent", "--log", logFile, "--results", trxFile]))
+        {
+            // Act - run validation with the results file below the blocking file
+            Validation.Run(context);
+
+            // Assert - the error sets exit code 1
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert - the error is reported in the usual form
+        Assert.Contains("Error: Failed to write results file:", File.ReadAllText(logFile));
+    }
 }

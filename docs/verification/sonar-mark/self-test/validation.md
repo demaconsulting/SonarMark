@@ -62,3 +62,16 @@ This scenario is tested by `Validation_Run_WithXmlResultsFile_WritesJUnitFile`.
 error message via `context.WriteError` and does not throw, confirming that unsupported result formats
 are handled gracefully without crashing the process.
 This scenario is tested by `Validation_Run_WithUnsupportedResultsExtension_ReportsError`.
+
+**InformationTableAllRowsHaveSameWidth**: `Validation.Run` writes the system information table with the
+header, the separator, and all five rows at one width, confirming that both columns are computed from
+their longest entry.
+This scenario is tested by `Validation_Run_InformationTable_AllRowsHaveSameWidth`.
+
+**WithResultsFileInMissingFolderWritesFile**: `Validation.Run` with `--results` below a folder that does
+not exist creates the folder and the TRX file, and the exit code stays 0.
+This scenario is tested by `Validation_Run_WithResultsFileInMissingFolder_WritesFile`.
+
+**WithResultsFolderBlockedByFileReportsError**: `Validation.Run` with `--results` below an existing file
+reports `Error: Failed to write results file:` through the context and sets exit code 1.
+This scenario is tested by `Validation_Run_WithResultsFolderBlockedByFile_ReportsError`.

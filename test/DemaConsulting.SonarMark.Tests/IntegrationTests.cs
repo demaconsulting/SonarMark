@@ -187,9 +187,74 @@ public class IntegrationTests
         // Verify error exit code
         Assert.Equal(1, exitCode);
 
-        // Verify error message
+        // Verify error message, with no "(Parameter 'args')" suffix
         Assert.Contains("Error:", output);
         Assert.Contains("Unsupported argument", output);
+        Assert.DoesNotContain("(Parameter", output);
+    }
+
+    /// <summary>
+    ///     Test that --validate writes the results file into a folder that does not exist yet
+    /// </summary>
+    [Fact]
+    public void IntegrationTest_ValidateWithResultsInMissingFolder_WritesResults()
+    {
+        // Arrange - a results path below a folder that does not exist
+        var rootDir = Path.Combine(Path.GetTempPath(), $"sonarmark_integration_{Guid.NewGuid()}");
+        var resultsFile = Path.Combine(rootDir, "missing", "results.trx");
+        try
+        {
+            // Act - run self-validation with the results file in the missing folder
+            var exitCode = Runner.Run(
+                out _,
+                "dotnet",
+                _dllPath,
+                "--validate",
+                "--silent",
+                "--results",
+                resultsFile);
+
+            // Assert - success, and the folder and results file were created
+            Assert.Equal(0, exitCode);
+            Assert.Contains("<TestRun", File.ReadAllText(resultsFile));
+        }
+        finally
+        {
+            if (Directory.Exists(rootDir))
+            {
+                Directory.Delete(rootDir, true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that --validate reports an error when the folder of the results file cannot be created
+    /// </summary>
+    [Fact]
+    public void IntegrationTest_ValidateWithResultsFolderBlockedByFile_ShowsError()
+    {
+        // Arrange - a file that stands where the folder of the results file must be
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"sonarmark_integration_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        try
+        {
+            // Act - run self-validation with the results file below the blocking file
+            var exitCode = Runner.Run(
+                out var output,
+                "dotnet",
+                _dllPath,
+                "--validate",
+                "--results",
+                Path.Combine(blockingFile, "results.trx"));
+
+            // Assert - exit code 1 and the usual error message
+            Assert.Equal(1, exitCode);
+            Assert.Contains("Error: Failed to write results file:", output);
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
     }
 
     /// <summary>

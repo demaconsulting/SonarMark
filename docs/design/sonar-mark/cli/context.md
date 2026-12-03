@@ -106,7 +106,8 @@ the log file, and sets `_hasErrors`.
 - *Preconditions*: None.
 - *Postconditions*: `_logWriter` is `null`; the log-file handle is closed.
 
-**OpenLogFile(string logFile)**: Opens the specified path for writing and stores the resulting
+**OpenLogFile(string logFile)**: Creates the folder of the log file when it is missing (through
+`PathHelpers.CreateParentDirectory`), opens the path for writing, and stores the resulting
 `StreamWriter` in `_logWriter`.
 
 - *Parameters*: `string logFile` — file-system path to the log file.
@@ -114,7 +115,7 @@ the log file, and sets `_hasErrors`.
 - *Preconditions*: `logFile` must be a valid, writable path.
 - *Postconditions*: `_logWriter` is non-null; subsequent `WriteLine`/`WriteError` calls mirror
   output to the file.
-- *Exceptions*: Wraps any file-system exception (e.g., `IOException`,
+- *Exceptions*: Wraps any failure to create the folder or open the file (e.g., `IOException`,
   `UnauthorizedAccessException`) in `InvalidOperationException` with a descriptive message.
 
 **ArgumentParser** (nested private class): Encapsulates all switch-based argument parsing so
@@ -125,22 +126,29 @@ that `Context.Create` remains a thin factory method.
 - **ParseArgument(string arg, string[] args, int index)**: Dispatches on `arg` via `switch`;
   calls `GetRequiredStringArgument` or `GetRequiredIntArgument` for flags that take a value;
   returns the updated index.
-- **GetRequiredStringArgument(...)**: Validates that a following token exists and returns it;
-  throws `ArgumentException` otherwise.
-- **GetRequiredIntArgument(...)**: Validates that a following token exists, parses it as an
-  integer in [1, 6], and returns the value; throws `ArgumentException` otherwise.
+- **GetRequiredStringArgument(...)**: Validates that a following token exists and is not one of
+  the tool's own options (`KnownFlags`), and returns it; throws `ArgumentException` otherwise.
+  Other values that start with `-` are accepted.
+- **GetRequiredIntArgument(...)**: Validates that a following token exists and is not one of the
+  tool's own options, parses it as an integer in [1, 6], and returns the value; throws
+  `ArgumentException` otherwise.
+
+Argument errors are thrown without a parameter name, so the message that `Program.Main` prints
+is the intended text only, with no `(Parameter 'args')` suffix.
 
 #### Error Handling
 
 `ArgumentParser.ParseArguments` throws `ArgumentException` for unrecognized flags, missing
 required argument values, and out-of-range depth values (not 1–6). These propagate to
-`Program.Main`, which catches and reports them. `OpenLogFile` wraps any file-system exception
-in an `InvalidOperationException` with context, which also propagates to `Main`.
+`Program.Main`, which catches and reports them. `OpenLogFile` wraps any failure to create the
+folder or open the file in an `InvalidOperationException` with context, which also propagates to
+`Main`.
 
 #### Dependencies
 
 - **SonarQubeClient** — referenced only through the `HttpClientFactory` delegate type stored
   on `Context`; no direct instantiation within this unit.
+- **PathHelpers** — creates the missing folder of the log file before it is opened.
 
 #### Callers
 

@@ -29,8 +29,8 @@ examples:
   - name: bad-log
     kind: command
     language: shell
-    description: A log file in a folder that does not exist. Exits 1.
-    content: '{{tool}} --silent --log missing/output.log --version'
+    description: A log file path that names a folder. Exits 1.
+    content: '{{tool}} --silent --log . --version'
     exit: 1
     expect: 'Failed to open log file'
   - name: unknown-topic
@@ -69,16 +69,19 @@ never logged ([[#bad-log]]).
   a SonarQube or SonarCloud server.
 - `Quality gate failed`: `--enforce` found the gate status `ERROR`; see
   [[quality-gates]].
-- `Failed to write report`: the folder of `--report` does not exist or
-  the file is locked.
-- `Failed to open log file`: the folder of `--log` does not exist or the
-  file is locked.
+- `Failed to write report`: a file stands where the folder of `--report`
+  must be, or the file is locked. A missing folder is created.
+- `Failed to open log file`: the `--log` path names a folder, a file
+  stands where its folder must be, or the file is locked.
 - `Unsupported argument`: check the spelling against [[command-line]].
   `help` must come first.
 - `requires a ... argument`: the option before it needs a value.
 - `Unknown help card`: the topic does not exist ([[#unknown-topic]]).
 
-**Unexpected errors.** When the server cannot be reached, or answers with
-something that is not JSON, the tool prints `Unexpected error: ...`
+**Server failures.** When the server cannot be reached, or answers with
+something that is not JSON, the tool prints `Error: ...` and exits 1.
+Check the address, the network, and any proxy. Like an argument error,
+this message is always printed and never logged.
+
+**Unexpected errors.** Any other failure prints `Unexpected error: ...`
 followed by a stack trace, and exits with a code other than 0, 1, or 2.
-Check the address, the network, and any proxy.

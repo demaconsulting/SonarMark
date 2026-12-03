@@ -1,7 +1,7 @@
 package OtsDependencies {
     private import SoftwareItemMetadata::*;
 
-    doc /* Off-the-shelf (OTS) dependencies used by SonarMark. */
+    doc /* Off-the-shelf (OTS) runtime dependencies used by SonarMark. */
 
     part def TestResults {
         doc /* OTS: DemaConsulting.TestResults. */

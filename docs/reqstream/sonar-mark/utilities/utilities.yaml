@@ -1,0 +1,19 @@
+---
+# SonarMark Utilities subsystem requirements
+sections:
+  - title: SonarMark Requirements
+    sections:
+      - title: Utilities Requirements
+        requirements:
+          - id: SonarMark-Utilities-OutputFolder
+            title: >-
+              The Utilities subsystem shall create the missing folder of an output file so that the
+              file can then be written.
+            justification: |
+              The log file, the results file, and the report are written by different units. One
+              shared helper creates the missing folder the same way for every output, so each unit
+              only adds one call before its write.
+            children:
+              - SonarMark-Utilities-PathHelpers-CreateParentDirectory
+            tests:
+              - Utilities_CreateParentDirectory_ThenWriteFile_WritesFileInNewFolder

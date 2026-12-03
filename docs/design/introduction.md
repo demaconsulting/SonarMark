@@ -1,8 +1,8 @@
 # Introduction
 
 This document contains the software design specification for the SonarMark system. SonarMark
-is a single .NET CLI tool organized into one system with four subsystems — Cli, SonarIntegration,
-ReportGeneration, and SelfTest — plus a top-level unit, Program, that serves as the entry point.
+is a single .NET CLI tool organized into one system with five subsystems — Cli, SonarIntegration,
+ReportGeneration, SelfTest, and Utilities — plus a top-level unit, Program, that serves as the entry point.
 
 ## Purpose
 
@@ -16,11 +16,14 @@ Local items:
 
 - **SonarMark**: system, subsystem, and unit design.
 
-OTS items:
+Runtime OTS items:
 
 - **DemaConsulting.HelpCards**: integration and usage design.
 - **DemaConsulting.TestResults**: integration and usage design.
-- **SysML2Tools**: integration and usage design.
+
+OTS tools:
+
+- **Toolchain**: integration and usage design of the build, test, documentation, and compliance tools.
 
 Shared Packages:
 
@@ -55,6 +58,7 @@ and the tool produces a markdown report and an exit code, with SelfTest providin
     - **SonarIntegration/** - SonarQube/SonarCloud API integration subsystem
     - **ReportGeneration/** - markdown report generation subsystem
     - **SelfTest/** - self-validation subsystem
+    - **Utilities/** - shared helper subsystem (output folders)
 - **test/** - test projects
   - **DemaConsulting.SonarMark.Tests/** - integration and unit tests
 
@@ -71,11 +75,17 @@ Each local software item has corresponding artifacts in parallel directory trees
 - Source: `src/DemaConsulting.SonarMark[/{SubsystemName}...]/{Item}.cs`
 - Tests: `test/DemaConsulting.SonarMark.Tests[/{SubsystemName}...]/{Item}Tests.cs`
 
-OTS items have integration/usage design documentation parallel to system folders:
+Runtime OTS items have integration/usage design documentation parallel to system folders:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+
+OTS tools have their documentation in an `ots/tools/` folder:
+
+- Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
+- Design: `docs/design/ots/tools/{tool-name}.md`
+- Verification: `docs/verification/ots/tools/{tool-name}.md`
 
 Shared Packages have integration/usage design documentation parallel to system and OTS folders:
 

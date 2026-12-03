@@ -215,13 +215,32 @@ sections:
                   - SonarMark-Cli-Context-ConsoleOutput-Silent
 
               - id: SonarMark-Cli-Context-LogFile-Open
-                title: The Context unit shall open a log file at creation when --log is specified.
+                title: The Context unit shall open a log file at creation when --log is specified, creating its missing folder.
                 justification: |
                   Opening the log file eagerly at creation, rather than lazily on first write,
                   ensures that a misconfigured log path is reported immediately as a startup error
-                  rather than surfacing later during the run.
+                  rather than surfacing later during the run. Creating a missing folder lets users
+                  direct the log into a folder that a later step collects, such as artifacts/logs/.
                 tests:
                   - Context_Create_WithLogFile_WritesToLogFile
+                  - Context_Create_LogFileInMissingFolder_CreatesLogFile
+                  - Context_Create_LogFolderBlockedByFile_ThrowsInvalidOperationException
+
+              - id: SonarMark-Cli-Context-ArgumentErrors
+                title: >-
+                  The Context unit shall report an argument error with the intended message only, and
+                  shall treat one of the tool's own options given in place of a value as a missing value.
+                justification: |
+                  Program prints the message of an argument error to the user, so it must not end in a
+                  parameter-name suffix such as "(Parameter 'args')". An option that takes a value must
+                  not swallow another option of the tool as that value: "--log --silent" must report
+                  the missing file name rather than create a file named "--silent". Other values that
+                  start with "-" are still accepted.
+                tests:
+                  - Context_Create_UnknownArgument_MessageHasNoParameterName
+                  - Context_Create_LogFlagFollowedByOption_ThrowsArgumentException
+                  - Context_Create_DepthFlagFollowedByOption_ThrowsArgumentException
+                  - Context_Create_ResultsFlagWithDashPrefixedValue_SetsResultsFile
 
               - id: SonarMark-Cli-Context-LogFile-WriteRegardlessSilent
                 title: The Context unit shall write all WriteLine and WriteError output to the log file regardless of Silent mode.

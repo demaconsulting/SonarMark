@@ -13,13 +13,17 @@ able to confirm coverage completeness without reading test code.
 Local items covered by this document:
 
 - **SonarMark**: system, subsystem, and unit verification including the Program entry point, Cli subsystem,
-  SonarIntegration subsystem, ReportGeneration subsystem, and SelfTest subsystem.
+  SonarIntegration subsystem, ReportGeneration subsystem, SelfTest subsystem, and Utilities subsystem.
 
-OTS items covered by this document:
+Runtime OTS items covered by this document:
 
 - **DemaConsulting.HelpCards**: integration verification.
 - **DemaConsulting.TestResults**: integration verification.
-- **SysML2Tools**: integration verification.
+
+OTS tools covered by this document:
+
+- **Toolchain**: verification of the build, test, documentation, and compliance tools by the evidence they
+  produce in CI.
 
 Shared Packages covered by this document:
 
@@ -41,11 +45,17 @@ Local items have parallel artifacts in:
 - Source: `src/DemaConsulting.SonarMark[/{SubsystemName}...]/{Item}.cs`
 - Tests: `test/DemaConsulting.SonarMark.Tests[/{SubsystemName}...]/{Item}Tests.cs`
 
-OTS items have integration/usage verification documentation parallel to system folders:
+Runtime OTS items have integration/usage verification documentation parallel to system folders:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+
+OTS tools have their documentation in an `ots/tools/` folder:
+
+- Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
+- Design: `docs/design/ots/tools/{tool-name}.md`
+- Verification: `docs/verification/ots/tools/{tool-name}.md`
 
 Shared Packages have integration/usage verification documentation parallel to system and OTS folders:
 

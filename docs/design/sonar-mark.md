@@ -4,7 +4,7 @@
 
 ## Architecture
 
-SonarMark operates as a single-process .NET CLI tool. The four subsystems collaborate in
+SonarMark operates as a single-process .NET CLI tool. The five subsystems collaborate in
 sequence under the `Program` entry point:
 
 ```mermaid
@@ -24,6 +24,9 @@ flowchart TD
     subgraph SelfTest
         Validation
     end
+    subgraph Utilities
+        PathHelpers
+    end
     Program --> HelpCommand
     Program --> Context
     Program --> SonarQubeClient
@@ -33,12 +36,16 @@ flowchart TD
     SonarQubeClient --> SonarIssue
     SonarQualityResult --> SonarHotSpot
     SonarQualityResult --> SonarIssue
+    Program --> PathHelpers
+    Context --> PathHelpers
+    Validation --> PathHelpers
 ```
 
 There is no system-level code. `Program` acts as the orchestrator. It first offers the
 arguments to `HelpCommand` (in `Cli`), which answers the `help` command from the built-in help
 cards. Otherwise it delegates to the appropriate subsystem based on the flags present in
-`Context`.
+`Context`. `Program`, `Context`, and `Validation` use `PathHelpers` (in `Utilities`) to create the
+folder of an output file before writing it.
 
 ## External Interfaces
 
@@ -55,8 +62,13 @@ cards. Otherwise it delegates to the appropriate subsystem based on the flags pr
   must be an integer in the range 1–6. `--report-depth` is a deprecated alias for `--depth`
   and also accepts the range 1–6. When `--token` is not supplied on the command line, the
   `SONAR_TOKEN` environment variable is read as a fallback; the explicit `--token` flag always
-  takes priority over the environment variable. Argument errors are found before `--silent`
-  and `--log` take effect, so they are always printed and never logged.
+  takes priority over the environment variable.
+  *Error reporting and `--silent`/`--log`*: argument errors, and a log file that cannot be
+  opened, are found while the `Context` is being created, before `--silent` and `--log` take
+  effect, so they are always printed to stderr and never logged. Every error found after that
+  is reported through `Context.WriteError`: `--silent` hides it from the console, `--log`
+  records it, and the exit code is 1 either way. An exception that escapes to `Program.Main`
+  (for example an unreachable server) is printed to stderr like an argument error.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
@@ -85,7 +97,9 @@ cards. Otherwise it delegates to the appropriate subsystem based on the flags pr
 - *Role*: Provider — SonarMark writes this file for downstream tools.
 - *Contract*: GitHub-flavored markdown containing a project header with dashboard link,
   quality gate status, a conditions table, an issues list, and a security hot-spots list.
-- *Constraints*: The `--depth` flag controls the top-level heading depth (1–6).
+- *Constraints*: The `--depth` flag controls the top-level heading depth (1–6). The folder of
+  the file is created when it does not exist; a folder that cannot be created, or a file that
+  cannot be written, is reported through `Context.WriteError` and causes exit code 1.
 
 **Validation Results File**: The optional TRX or JUnit XML file written when `--results` is
 specified alongside `--validate`.
@@ -93,7 +107,9 @@ specified alongside `--validate`.
 - *Type*: File
 - *Role*: Provider — SonarMark writes this file for CI test result consumers.
 - *Contract*: TRX format for `.trx` extension; JUnit XML format for `.xml` extension.
-- *Constraints*: Written only when `--validate` is also passed.
+- *Constraints*: Written only when `--validate` is also passed. The folder of the file is
+  created when it does not exist; a folder that cannot be created, or a file that cannot be
+  written, is reported through `Context.WriteError` and causes exit code 1.
 
 ## Dependencies
 
@@ -121,9 +137,13 @@ When invoked for SonarQube analysis, data moves through the system in the follow
 4. `SonarQubeClient.GetQualityResultByBranchAsync` issues async HTTP requests to five
    SonarQube/SonarCloud API endpoints and assembles the results into a `SonarQualityResult`.
 5. `SonarQualityResult.ToMarkdown` renders the aggregated data as a markdown report string.
-6. `File.WriteAllText` writes the rendered markdown to the `--report` path when supplied.
+6. `PathHelpers.CreateParentDirectory` creates the folder of the `--report` path when it is
+   missing, and `File.WriteAllText` writes the rendered markdown to it.
 7. `context.ExitCode` returns 0 on success, or 1 if any error was written via
-   `context.WriteError`.
+   `context.WriteError`. An expected failure that escapes to `Program.Main` (an argument,
+   operation, file-system, bad-data, JSON, or HTTP exception) is written to stderr as
+   `Error: {message}` and causes exit code 1; any other exception is written as
+   `Unexpected error: {message}` and re-thrown.
 
 ## Design Constraints
 
@@ -136,3 +156,6 @@ When invoked for SonarQube analysis, data moves through the system in the follow
   layer in `Program` performs a deliberate sync-over-async bridge.
 - Self-test: validation runs inside the same process and binary as the analysis path,
   guarded by the `--validate` flag.
+- Output folders: every output file path (log, results, report) is passed to
+  `PathHelpers.CreateParentDirectory` before the file is written, so a missing folder is created
+  the same way for every output.
