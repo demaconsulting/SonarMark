@@ -36,5 +36,5 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - xUnit (*xunit.md*) — unit-testing framework
 - YamlLint (*yamllint.md*) — YAML lint and auto-fix tool
 
-The earlier SonarMark release that CI runs to report on this repository's own analysis is a Shared
-Package, not an OTS tool (see *Shared Packages*).
+SonarMark itself is not an OTS tool: CI reports on this repository's own SonarCloud analysis with the
+SonarMark built and validated in the same run, never with a pinned release.

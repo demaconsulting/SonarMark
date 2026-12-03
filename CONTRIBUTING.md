@@ -172,6 +172,22 @@ dotnet run --project src/DemaConsulting.SonarMark \
   --configuration Release --framework net10.0 --no-build -- --validate
 ```
 
+### Self-Hosted Quality Report
+
+SonarMark self-validates and generates the SonarCloud quality report of this repository with the tool it has just
+built, never with an earlier release, so it is not pinned in `.config/dotnet-tools.json`. In CI, the `build-docs` job
+installs the package built by the same run from the build artifact (a temporary `nuget.config` whose only source is
+the artifact folder) and runs `--validate` and the report with it. That job runs only after the build job's tests and
+the integration-test jobs' `--validate` self-validation pass. The report reads the SonarCloud analysis that the build
+job submits and authenticates with the `SONAR_TOKEN` secret. To generate the report locally with the build output:
+
+```bash
+dotnet run --project src/DemaConsulting.SonarMark \
+  --configuration Release --framework net10.0 --no-build -- \
+  --server https://sonarcloud.io --project-key demaconsulting_SonarMark \
+  --token "$SONAR_TOKEN" --report artifacts/sonar-quality.md
+```
+
 ### Test Execution Strategy
 
 SonarMark uses a multi-stage test execution strategy to validate functionality across different contexts:

@@ -153,7 +153,7 @@ To migrate:
    import` only for references to items they do not own, so no package is imported twice.
 4. Existing `{SystemName}::X` references keep working through the facades; update only
    references that named a package that no longer exists.
-5. Run `sysml2tools lint --strict-unresolved` with the pinned tool version.
+5. Run `sysml2tools lint --strict-unresolved` with the current tool version.
 
 ## Model Content
 
@@ -381,8 +381,9 @@ also embed that subsystem's focused dependency view(s) alongside the query outpu
   Run `dotnet sysml2tools lint --strict-unresolved 'docs/sysml2/**/*.sysml'`.
 - The CI design-document job renders the views (see the render command above) before running Pandoc, so generated SVGs
   exist before HTML generation.
-- Add `sysml2tools` to `.config/dotnet-tools.json` (`demaconsulting.sysml2tools.tool`, minimum
-  version 0.3.0-beta.7) and to `.versionmark.yaml`'s captured tool list.
+- Pin `sysml2tools` in `.config/dotnet-tools.json` (`demaconsulting.sysml2tools.tool`, minimum
+  version 0.3.0-beta.7) for every `dotnet sysml2tools` command here (the tool's own repository runs its
+  fresh build instead), and add it to `.versionmark.yaml`'s captured tool list.
 
 ## Fallback
 
@@ -425,5 +426,4 @@ sync.
   suppliers (stated in its `doc`), and renders without PNG downscaling warnings
 - [ ] `sysml2tools lint` passes on all `.sysml` files
 - [ ] Rendered diagrams are embedded in every design doc per the Diagram Embedding rule
-- [ ] `sysml2tools` is present in `lint.ps1`, `.config/dotnet-tools.json`, and
-  `.versionmark.yaml`
+- [ ] `sysml2tools` is set up per Build and Lint Integration

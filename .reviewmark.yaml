@@ -82,8 +82,6 @@ reviews:
       - docs/design/sonar-mark/**/*.md
       - docs/design/ots.md
       - docs/design/ots/**/*.md
-      - docs/design/shared.md
-      - docs/design/shared/**/*.md
 
   # SonarMark-Verification Review (one per system)
   - id: SonarMark-Verification
@@ -96,8 +94,6 @@ reviews:
       - docs/verification/sonar-mark/**/*.md
       - docs/verification/ots.md
       - docs/verification/ots/**/*.md
-      - docs/verification/shared.md
-      - docs/verification/shared/**/*.md
 
   # SonarMark-AllRequirements Review (one per system)
   - id: SonarMark-AllRequirements
@@ -439,12 +435,3 @@ reviews:
       - docs/reqstream/ots/tools/yamllint.yaml  # OTS tool requirements
       - docs/design/ots/tools/yamllint.md  # OTS tool design
       - docs/verification/ots/tools/yamllint.md  # OTS tool verification
-
-
-  # Shared-SonarMark Review (one per Shared Package)
-  - id: Shared-SonarMark
-    title: Review that SonarMark Provides Required Features
-    paths:
-      - docs/reqstream/shared/sonar-mark.yaml  # Shared Package requirements
-      - docs/design/shared/sonar-mark.md  # Shared Package design
-      - docs/verification/shared/sonar-mark.md  # Shared Package verification

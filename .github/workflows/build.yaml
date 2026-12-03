@@ -185,18 +185,24 @@ jobs:
           /d:sonar.scanner.scanAll=false
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Test
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet test
           --no-build
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
           --coverlet
           --coverlet-output-format opencover
           --report-trx
@@ -217,12 +223,15 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
       - name: Create Dotnet Tool
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet pack
           --no-build
           --no-restore
           --configuration Release
-          --property:PackageVersion=${{ inputs.version }}
+          --property:PackageVersion="$VERSION"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -291,11 +300,14 @@ jobs:
       # Downstream projects: Add any additional analysis steps here.
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
@@ -358,11 +370,13 @@ jobs:
 
       - name: Install tool from package
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "Installing package version ${{ inputs.version }} from: packages/"
+          echo "Installing package version ${VERSION} from: packages/"
           dotnet tool install --global \
             --add-source packages \
-            --version ${{ inputs.version }} \
+            --version "$VERSION" \
             DemaConsulting.SonarMark
 
       # === CAPTURE TOOL VERSIONS ===
@@ -401,16 +415,27 @@ jobs:
           sonarmark --help || { echo "✗ Help command failed"; exit 1; }
           echo "✓ Help command succeeded"
 
+      # Self-validation runs before the live SonarCloud report test, so the tool is validated before it is used.
+      - name: Run self-validation
+        shell: bash
+        run: |
+          echo "Running self-validation..."
+          sonarmark --validate \
+            --results artifacts/validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}.trx \
+            || { echo "✗ Self-validation failed"; exit 1; }
+          echo "✓ Self-validation succeeded"
+
       - name: Test SonarMark analysis generation
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           echo "Testing sonarmark analysis generation..."
           sonarmark \
             --server https://sonarcloud.io \
             --project-key demaconsulting_SonarMark \
-            --branch ${{ github.ref_name }} \
+            --branch "$BRANCH" \
             --token "$SONAR_TOKEN" \
             --report analysis-report-${{ matrix.os }}-${{ matrix.dotnet-version }}.md \
             || { echo "✗ Analysis generation failed"; exit 1; }
@@ -426,15 +451,6 @@ jobs:
           # Display report summary
           echo "Report summary:"
           cat "analysis-report-${{ matrix.os }}-${{ matrix.dotnet-version }}.md"
-
-      - name: Run self-validation
-        shell: bash
-        run: |
-          echo "Running self-validation..."
-          sonarmark --validate \
-            --results artifacts/validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}.trx \
-            || { echo "✗ Self-validation failed"; exit 1; }
-          echo "✓ Self-validation succeeded"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -484,9 +500,59 @@ jobs:
       - name: Restore Tools
         run: dotnet tool restore
 
+      # SonarMark self-validates and generates the SonarCloud quality report with the package this run built.
+      # This job needs the build and integration-test jobs, so the package has passed its unit tests and
+      # self-validation before it is used. The package is downloaded to, and the tool installed into, folders
+      # under the runner temp folder, outside artifacts/ (so the ReqStream --tests glob sees only the downloaded
+      # results), and the tool is invoked by full path.
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: packages-windows-latest
+          path: ${{ runner.temp }}/sonarmark-packages
+
+      # The install uses a temporary nuget.config whose only source is the downloaded artifact (<clear/> removes
+      # nuget.org and every other configured feed), so it can only install the package this run built.
+      # On Windows, RUNNER_TEMP is a Windows path (D:\a\_temp): it is converted to forward slashes (cygpath -m)
+      # for the NuGet source and tool folder, and SONARMARK_EXE to a Unix path (cygpath -u) that bash can run.
+      # textlint:ignore configfile (the 'dotnet tool install' option name)
+      - name: Install built SonarMark from package
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          TEMP_DIR="${RUNNER_TEMP}"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            TEMP_DIR="$(cygpath -m "${RUNNER_TEMP}")"
+          fi
+          PACKAGES="${TEMP_DIR}/sonarmark-packages"
+          TOOL_DIR="${TEMP_DIR}/sonarmark-tool"
+          NUGET_CONFIG="${TEMP_DIR}/sonarmark-nuget.config"
+          cat > "${NUGET_CONFIG}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="sonarmark-artifact" value="${PACKAGES}" />
+            </packageSources>
+          </configuration>
+          EOF
+          echo "Installing package version ${VERSION} from: ${PACKAGES} (only source)"
+          dotnet tool install \
+            --tool-path "${TOOL_DIR}" \
+            --configfile "${NUGET_CONFIG}" \
+            --version "${VERSION}" \
+            DemaConsulting.SonarMark
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            echo "SONARMARK_EXE=$(cygpath -u "${TOOL_DIR}/sonarmark.exe")" >> "${GITHUB_ENV}"
+          else
+            echo "SONARMARK_EXE=${TOOL_DIR}/sonarmark" >> "${GITHUB_ENV}"
+          fi
+
       # === CAPTURE TOOL VERSIONS ===
       # This section captures the versions of all tools used in the build process.
       # Downstream projects: Add any additional tools to capture here.
+      # SonarMark is not captured: the build notes already record the version being built.
 
       - name: Capture tool versions for build-docs
         shell: bash
@@ -495,7 +561,7 @@ jobs:
           echo "Capturing tool versions..."
           dotnet versionmark --capture --job-id "build-docs" \
             --output "artifacts/versionmark-build-docs.json" -- \
-            dotnet git pandoc weasyprint sarifmark sonarmark reqstream \
+            dotnet git pandoc weasyprint sarifmark reqstream \
             buildmark versionmark reviewmark fileassert textlint sysml2tools canvasnet
           echo "✓ Tool versions captured"
 
@@ -544,10 +610,11 @@ jobs:
       - name: Generate Build Notes with BuildMark
         shell: bash
         env:
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           dotnet buildmark
-          --build-version ${{ inputs.version }}
+          --build-version "$VERSION"
           --report docs/build_notes/generated/build_notes.md
           --depth 1
 
@@ -573,10 +640,12 @@ jobs:
 
       - name: Generate Build Notes HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/build_notes/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/build_notes/generated/build_notes.html
 
@@ -598,8 +667,9 @@ jobs:
         run: cp docs/build_notes/generated/build_notes.md docs/generated/build_notes.md
 
       # === COMPILE CODE QUALITY REPORT ===
-      # This section generates the Code Quality document. SarifMark and SonarMark self-validations
-      # run here to co-locate their evidence with the document that depends on their output.
+      # This section generates the Code Quality document. SarifMark self-validation runs here to
+      # co-locate its evidence with the document that depends on its output, and the SonarMark built
+      # by this run self-validates before it generates the SonarCloud quality report.
       # Pandoc converts the markdown to HTML, WeasyPrint renders the HTML to PDF, and FileAssert
       # validates the outputs contain expected content.
       # Downstream projects: Add any additional code quality steps here.
@@ -615,8 +685,9 @@ jobs:
           --results artifacts/sarifmark-self-validation.trx
 
       - name: Run SonarMark self-validation
+        shell: bash
         run: >
-          dotnet sonarmark
+          "${SONARMARK_EXE}"
           --validate
           --results artifacts/sonarmark-self-validation.trx
 
@@ -637,12 +708,13 @@ jobs:
       - name: Generate SonarCloud Quality Report
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
-          dotnet sonarmark
+          "${SONARMARK_EXE}"
           --server https://sonarcloud.io
           --project-key demaconsulting_SonarMark
-          --branch ${{ github.ref_name }}
+          --branch "$BRANCH"
           --token "$SONAR_TOKEN"
           --report docs/code_quality/generated/sonar-quality.md
           --depth 1
@@ -655,10 +727,12 @@ jobs:
 
       - name: Generate Code Quality HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_quality/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_quality/generated/quality.html
 
@@ -716,10 +790,12 @@ jobs:
 
       - name: Generate Review Plan HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_review_plan/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_plan/generated/plan.html
 
@@ -732,10 +808,12 @@ jobs:
 
       - name: Generate Review Report HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_review_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_report/generated/report.html
 
@@ -778,10 +856,12 @@ jobs:
 
       - name: Generate Design HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/design/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/design/generated/design.html
 
@@ -809,10 +889,12 @@ jobs:
 
       - name: Generate Verification HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/verification/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/verification/generated/verification.html
 
@@ -840,10 +922,12 @@ jobs:
 
       - name: Generate User Guide HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/user_guide/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/user_guide/generated/user_guide.html
 
@@ -904,10 +988,12 @@ jobs:
 
       - name: Generate Requirements HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/requirements_doc/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_doc/generated/requirements.html
 
@@ -920,10 +1006,12 @@ jobs:
 
       - name: Generate Trace Matrix HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/requirements_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_report/generated/trace_matrix.html
 

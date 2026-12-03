@@ -59,10 +59,10 @@ sections:
           analysis on every pull request, with results captured as auditable reports,
           provides continuous, objective quality and security assurance that scales
           with the size of the codebase and does not depend solely on reviewer
-          attentiveness. Because this repository builds a static-analysis tool itself,
-          an earlier released version of that tool is used in CI to retrieve and
-          report on the repository's own analysis results, since a project cannot
-          treat its own package as an off-the-shelf dependency.
+          attentiveness. Because this repository builds the tool that reports SonarCloud
+          analysis results, CI reports on the repository's own analysis with the SonarMark
+          built in the same run, after its tests and self-validation pass, rather than a
+          pinned earlier release.
           This requirement is satisfied by its children: it is a non-atomic (grouping)
           requirement, and verification evidence is carried by each atomic child
           requirement's tests.
@@ -70,8 +70,8 @@ sections:
         children:
           - SonarMark-OTS-SarifMark
           - SonarMark-OTS-SonarScanner-Analysis
-          - SonarMark-Shared-SonarMark-SelfValidation
-          - SonarMark-Shared-SonarMark-ReportGeneration
+          - SonarMark-Core-Validation
+          - SonarMark-Core-Report
 
       - id: SonarMark-Quality-PeerReview
         title: >-

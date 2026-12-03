@@ -5,7 +5,8 @@ This document describes the integration and usage design for the `SonarScanner` 
 ### Purpose
 
 SonarScanner for .NET (`dotnet-sonarscanner`) submits the static analysis and code coverage of the build to
-SonarCloud, whose quality gate, issues, and hotspots SonarMark reports in the Code Quality document.
+SonarCloud, whose quality gate, issues, and hotspots the SonarMark built by the same CI run reports in the Code
+Quality document.
 
 ### Features Used
 
