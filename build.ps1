@@ -11,7 +11,10 @@
 #   pwsh ./build.ps1 -Changed [-Base <ref>]    Build and test only when files changed since <ref>
 #                                              (default origin/main, else main) plus uncommitted changes
 #                                              affect the build; documentation-only changes build nothing
-#   Add -DryRun to any scope to print the selection without building anything.
+#   pwsh ./build.ps1 -Changed -Property Version=0.0.0-run.123
+#                                              Forward MSBuild properties (-p:Name=Value) to every dotnet build and
+#                                              dotnet test, with any scope; several as -Property A=1,B=2
+#   Add -DryRun to any scope to print the selection (and the properties) without building anything.
 #   With no arguments the usage text is printed and the script exits 1 (a scope must be chosen).
 #
 #   The solution has one library and one test project, so the scope is all or nothing: a change to
@@ -45,6 +48,9 @@ param(
     # Git reference to compare against for -Changed (default: origin/main, else main).
     [string]$Base,
 
+    # MSBuild properties (Name=Value) forwarded to every dotnet build and dotnet test, e.g. Version=1.2.3.
+    [string[]]$Property,
+
     # Print the selection and exit without building.
     [switch]$DryRun,
 
@@ -69,9 +75,9 @@ if (Test-Path global.json) {
 function Invoke-DotnetTest {
     # Runs the tests of the solution against the existing build
     if ($UseTestingPlatform) {
-        dotnet test --no-build --configuration Release --report-trx --results-directory artifacts/tests
+        dotnet test --no-build --configuration Release @PropertyArgs --report-trx --results-directory artifacts/tests
     } else {
-        dotnet test --no-build --configuration Release --logger trx --results-directory artifacts/tests
+        dotnet test --no-build --configuration Release @PropertyArgs --logger trx --results-directory artifacts/tests
     }
 }
 
@@ -83,13 +89,14 @@ function Show-Usage {
     Write-ScriptUsage -Script 'build.ps1' `
         -Purpose 'build the solution (Release) and run the unit tests.' `
         -Options ([ordered]@{
-            '-All'        = 'Full local build and all tests; cannot be combined with another scope.'
-            '-Changed'    = 'Build and test only if files changed since the base, plus uncommitted files, affect the build.'
-            '-Base <ref>' = 'Base reference for -Changed (default origin/main, else main).'
-            '-DryRun'     = 'Print what would be built and tested, then exit 0 without running anything.'
-            '-Help'       = 'Print this text and exit 0.'
+            '-All'                   = 'Full local build and all tests; cannot be combined with another scope.'
+            '-Changed'               = 'Build and test only if files changed since the base, plus uncommitted files, affect the build.'
+            '-Base <ref>'            = 'Base reference for -Changed (default origin/main, else main).'
+            '-Property <Name=Value>' = 'MSBuild property for every dotnet build and test; several as A=1,B=2.'
+            '-DryRun'                = 'Print what would be built and tested, then exit 0 without running anything.'
+            '-Help'                  = 'Print this text and exit 0.'
         }) `
-        -Examples @('-Changed', '-Changed -DryRun', '-All')
+        -Examples @('-Changed', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
 }
 
 if ($Help) { Show-Usage; exit 0 }
@@ -104,6 +111,11 @@ if ($scopeProblems.Count -gt 0) {
     Show-Usage
     exit 1
 }
+
+# MSBuild properties forwarded to every dotnet restore, build, and test as -p:Name=Value
+try { $PropertyArgs = ConvertTo-MSBuildPropertyArgs $Property }
+catch { Write-Host "Error: $($_.Exception.Message)"; exit 1 }
+if ($PropertyArgs.Count -gt 0) { Write-Host "MSBuild properties: $($PropertyArgs -join ' ')" }
 
 # ==============================================================================
 # SCOPED BUILD (-Changed)
@@ -142,12 +154,12 @@ $buildError = $false
 # Each step runs only if the steps before it succeeded, so tests never run against stale binaries
 $failedStep = $null   # the step that failed first, so the skip message names the real cause
 Write-Host "Restoring dependencies..."
-dotnet restore
+dotnet restore @PropertyArgs
 if ($LASTEXITCODE -ne 0) { $buildError = $true; $failedStep = 'restore' }
 
 if (-not $buildError) {
     Write-Host "Building..."
-    dotnet build --no-restore --configuration Release
+    dotnet build --no-restore --configuration Release @PropertyArgs
     if ($LASTEXITCODE -ne 0) { $buildError = $true; $failedStep = 'build' }
 }
 
