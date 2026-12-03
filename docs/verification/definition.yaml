@@ -9,7 +9,6 @@ resource-path:
   - docs/verification/sonar-mark/utilities
   - docs/verification/ots
   - docs/verification/ots/tools
-  - docs/verification/shared
   - docs/template
 
 input-files:
@@ -48,8 +47,6 @@ input-files:
   - docs/verification/ots/tools/weasyprint.md
   - docs/verification/ots/tools/xunit.md
   - docs/verification/ots/tools/yamllint.md
-  - docs/verification/shared.md
-  - docs/verification/shared/sonar-mark.md
 template: template.html
 table-of-contents: true
 number-sections: true

@@ -1,7 +1,6 @@
 package SonarMark {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
-    private import SharedPackages::*;
 
     public import SonarMark_Program::*;
     public import SonarMark_CliSubsystem::*;
@@ -35,7 +34,5 @@ package SonarMark {
 
         part testResults : TestResults;
         part helpCards : HelpCards;
-
-        part sonarMarkSharedPackage : SonarMarkSharedPackage;
     }
 }

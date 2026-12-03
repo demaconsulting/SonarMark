@@ -25,10 +25,6 @@ OTS tools covered by this document:
 - **Toolchain**: verification of the build, test, documentation, and compliance tools by the evidence they
   produce in CI.
 
-Shared Packages covered by this document:
-
-- **SonarMark (released)**: integration and usage verification.
-
 Out of scope: test infrastructure, build pipeline scripts, and the test project itself
 (`test/DemaConsulting.SonarMark.Tests/`).
 
@@ -56,12 +52,6 @@ OTS tools have their documentation in an `ots/tools/` folder:
 - Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
 - Design: `docs/design/ots/tools/{tool-name}.md`
 - Verification: `docs/verification/ots/tools/{tool-name}.md`
-
-Shared Packages have integration/usage verification documentation parallel to system and OTS folders:
-
-- Requirements: `docs/reqstream/shared/{package-name}.yaml`
-- Design: `docs/design/shared/{package-name}.md`
-- Verification: `docs/verification/shared/{package-name}.md`
 
 Review-sets: defined in `.reviewmark.yaml`
 

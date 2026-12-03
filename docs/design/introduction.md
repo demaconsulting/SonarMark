@@ -25,10 +25,6 @@ OTS tools:
 
 - **Toolchain**: integration and usage design of the build, test, documentation, and compliance tools.
 
-Shared Packages:
-
-- **SonarMark (released)**: integration and usage design.
-
 Out of scope: test projects, build pipeline scripts, and CI configuration.
 
 ## Software Structure
@@ -86,12 +82,6 @@ OTS tools have their documentation in an `ots/tools/` folder:
 - Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
 - Design: `docs/design/ots/tools/{tool-name}.md`
 - Verification: `docs/verification/ots/tools/{tool-name}.md`
-
-Shared Packages have integration/usage design documentation parallel to system and OTS folders:
-
-- Requirements: `docs/reqstream/shared/{package-name}.yaml`
-- Design: `docs/design/shared/{package-name}.md`
-- Verification: `docs/verification/shared/{package-name}.md`
 
 Review-sets: defined in `.reviewmark.yaml`
 

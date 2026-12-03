@@ -48,8 +48,6 @@ includes:
   - docs/reqstream/sonar-mark/sonar-mark.yaml
   # Platform support requirements
   - docs/reqstream/sonar-mark/platform-requirements.yaml
-  # Shared Package requirements (one per package)
-  - docs/reqstream/shared/sonar-mark.yaml
   # Repository quality/process requirements
   - docs/reqstream/quality.yaml
   # Runtime OTS software requirements (one per item)

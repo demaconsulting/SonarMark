@@ -5,7 +5,7 @@ This document lists all requirements for SonarMark.
 ## Purpose
 
 To provide a complete, traceable record of all requirements for SonarMark, including requirements at the
-system, subsystem, and unit levels, plus OTS and Shared Package requirements.
+system, subsystem, and unit levels, plus OTS requirements.
 
 ## Scope
 
