@@ -9,6 +9,11 @@
   reporting into CI/CD pipelines and documentation workflows.
 - **languages**: `C#`
 - **technologies**: `.NET 10/11`, `SonarQube`, `SonarCloud`
+- **packages**: `DemaConsulting.SonarMark` → `sonarmark`
+- **dotnet**: `net10.0;net11.0`, .NET 10 or later (`RollForward` `LatestMajor`)
+- **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, `{Unit}Tests.cs`, `{Subsystem}Tests.cs`, `ProgramTests.cs`,
+  `IntegrationTests.cs`
+- **naming**: `SonarMark-{Subsystem|Unit}-{Feature}`; `{Class}_{Method}_{Scenario}_{Result}`
 
 # Project Structure
 
@@ -61,11 +66,10 @@ yet cover something.
 - **`.clang-format`** - C/C++ formatting (if applicable)
 - **`.textlint.yaml`** - Spell-check configuration and technical term dictionary (TextLint)
 - **`.lintmark.yaml`** - Markdown formatting rules (LintMark)
-- **`.yamllint.yaml`** - YAML formatting configuration
+- **`.yamllint.yaml`** - YAML lint rules (`dotnet yamllint`; see `dotnet yamllint help`)
 - **`.reviewmark.yaml`** - File review definitions and tracking
 - **`nuget.config`** - NuGet package sources (if .NET)
 - **`requirements.yaml`** - Root requirements file with includes
-- **`pip-requirements.txt`** - Python dependencies for yamllint and yamlfix
 - **`docs/sysml2/`** - SysML2 architecture model; authoritative source for software structure
 - **`fix.ps1`** - Applies the auto-fixers (dotnet format, LintMark, YAML); a fixer run always exits 0.
   Requires a scope; see `pwsh ./fix.ps1 -Help`.
@@ -79,8 +83,7 @@ yet cover something.
 
 # Standards Application (ALL Agents Must Follow)
 
-Before performing any work, agents must read and apply the relevant standards
-from `.github/standards/`. Use this matrix to determine which to load:
+Before any work, read and apply the relevant standards from `.github/standards/` per this matrix:
 
 - **Any code**: `coding-principles.md`
 - **C# code**: `coding-principles.md`, `csharp-language.md`
@@ -96,12 +99,11 @@ from `.github/standards/`. Use this matrix to determine which to load:
 - **Reading PDF or Office documents**: the `docdown` skill
 - **Project scripts** (changing `build.ps1`, `lint.ps1`, `fix.ps1`, or `scripts/`): `project-scripts.md`
 
-Load only the standards relevant to your specific task scope.
+Load only the standards your task needs.
 
 # Agent Delegation Guidelines
 
-The default agent should handle simple, straightforward tasks directly.
-Delegate to specialized agents only for specific scenarios:
+Handle simple tasks directly; delegate to specialized agents only for:
 
 - **Pre-PR lint cleanup** (fix all lint issues before pull request) → Call the lint-fix agent
 - **Scoped fixes with no new user-visible behavior** (PR review comments, doc
@@ -134,17 +136,14 @@ Result semantics for orchestrator decision-making:
 
 # Formatting (After Making Changes)
 
-After making changes, run the auto-fix pass. This applies all available fixers
-silently and **always exits 0** - agents do not need to respond to its output.
+After making changes, run the auto-fix pass. It **always exits 0**; do not respond to its output.
 
 ```pwsh
 pwsh ./fix.ps1 -Changed   # during development: only the fixers for the changed file types
 pwsh ./fix.ps1 -All       # everything; run before the pull request
 ```
 
-This automatically handles: `dotnet format`, Markdown formatting (LintMark), and YAML
-formatting. Full lint compliance is a **pre-PR responsibility**, not an agent
-responsibility - invoke the lint-fix agent once before submitting a pull request.
+Full lint compliance is a **pre-PR step**: invoke the lint-fix agent once before the pull request.
 
 ## CI Quality Tools
 
@@ -153,9 +152,7 @@ reqstream, versionmark, reviewmark, and sysml2tools.
 
 # Efficient Validation (ALL Agents)
 
-Full `build.ps1 -All` and `lint.ps1 -All` runs can take many minutes on large repositories. Spend
-them once, not after every edit. The scripts require a scope: with no arguments they print usage
-and exit 1.
+Full `build.ps1 -All` and `lint.ps1 -All` runs can take many minutes: run them once, not after every edit.
 
 - **While iterating**, use `-Changed` (or `lint.ps1`/`fix.ps1 -Check`) so only the affected work runs;
   add `-DryRun` to see the selection without running anything
@@ -167,21 +164,22 @@ and exit 1.
 
 # Scope Discipline (ALL Agents Must Follow)
 
-- **No generated file access**: Files inside any `generated/` folder are build
-  outputs - do not read, lint, or modify them
-- **Minimum necessary changes**: Only modify files directly required by the task
-- **No speculative refactoring**: Do not refactor code adjacent to the change
-  unless the task explicitly requests it
-- **No drive-by fixes**: If you discover pre-existing issues in files you are
-  reading but not modifying, document them in the report but do not fix them
-- **Declare scope upfront**: Before making changes, determine which files will be
-  modified. Any file outside this scope requires explicit justification.
+- Never read, lint, or modify files in a `generated/` folder (build outputs)
+- Modify only files the task requires; list them before changing anything and justify any file outside that list
+- No speculative refactoring or drive-by fixes: report pre-existing issues in files you are not modifying
+
+# Right-Sized Work (ALL Agents)
+
+Work in steps, one pull request each unless the user combines them. A step is one coherent capability that can be tried,
+reviewed and accepted alone (never a layer, file, or chore), built and verified in one agent pass: typically a few
+hundred to a few thousand changed lines including tests and docs; at most one subsystem of new design. Merge steps
+whose process (planning, gates, review) outlasts their work or that are not usable alone; split only steps too big for
+one pass or mixing independent capabilities. A YAML linter is 2-4 steps (parser + rule engine + first rules + CLI;
+remaining rules; fix/format mode; config compatibility and docs), not 20; a multi-user GUI operating system is dozens.
 
 # Protected Configuration Files
 
-These files contain carefully designed configuration with documented intent
-in header comments. Agents MUST NOT modify them unless the task explicitly
-requires it and the modification preserves the documented design intent:
+Modify these only when the task requires it, preserving the design intent documented in their header comments:
 
 - `.reviewmark.yaml`, `.textlint.yaml`, `.editorconfig`
 - `.lintmark.yaml`, `.yamllint.yaml`
@@ -198,10 +196,10 @@ multi-library repository, or headless tests without GUI automation). Two rules k
   environment-dependent test tiers may be opt-in switches of `build.ps1`.
 - Never remove or weaken a check to make lint or tests pass.
 
-The shared scoping logic lives in `scripts/ProjectScripts.psm1`, delivered by the Agents release zip
-(source of truth: `src/scripts/ProjectScripts.psm1` in the Agents repository) and byte-identical to that copy:
-never edit it in a repository. Repository-specific behavior belongs in the scripts' `[PROJECT-SPECIFIC]`
-blocks. See `project-scripts.md`.
+The shared scoping logic lives in `scripts/ProjectScripts.psm1`, delivered by the Agents release zip (extracted into the
+repository root; source of truth: `src/scripts/ProjectScripts.psm1` in the Agents repository) and byte-identical to
+that copy: never edit it in a repository. Repository-specific
+behavior belongs in the scripts' `[PROJECT-SPECIFIC]` blocks. See `project-scripts.md`.
 
 # Continuous Compliance Overview
 
