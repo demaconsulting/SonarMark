@@ -185,18 +185,24 @@ jobs:
           /d:sonar.scanner.scanAll=false
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Test
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet test
           --no-build
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
           --coverlet
           --coverlet-output-format opencover
           --report-trx
@@ -217,12 +223,15 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
       - name: Create Dotnet Tool
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet pack
           --no-build
           --no-restore
           --configuration Release
-          --property:PackageVersion=${{ inputs.version }}
+          --property:PackageVersion="$VERSION"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -291,11 +300,14 @@ jobs:
       # Downstream projects: Add any additional analysis steps here.
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
@@ -358,11 +370,13 @@ jobs:
 
       - name: Install tool from package
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "Installing package version ${{ inputs.version }} from: packages/"
+          echo "Installing package version ${VERSION} from: packages/"
           dotnet tool install --global \
             --add-source packages \
-            --version ${{ inputs.version }} \
+            --version "$VERSION" \
             DemaConsulting.SonarMark
 
       # === CAPTURE TOOL VERSIONS ===
@@ -414,13 +428,14 @@ jobs:
       - name: Test SonarMark analysis generation
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           echo "Testing sonarmark analysis generation..."
           sonarmark \
             --server https://sonarcloud.io \
             --project-key demaconsulting_SonarMark \
-            --branch ${{ github.ref_name }} \
+            --branch "$BRANCH" \
             --token "$SONAR_TOKEN" \
             --report analysis-report-${{ matrix.os }}-${{ matrix.dotnet-version }}.md \
             || { echo "✗ Analysis generation failed"; exit 1; }
@@ -595,10 +610,11 @@ jobs:
       - name: Generate Build Notes with BuildMark
         shell: bash
         env:
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           dotnet buildmark
-          --build-version ${{ inputs.version }}
+          --build-version "$VERSION"
           --report docs/build_notes/generated/build_notes.md
           --depth 1
 
@@ -624,10 +640,12 @@ jobs:
 
       - name: Generate Build Notes HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/build_notes/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/build_notes/generated/build_notes.html
 
@@ -690,12 +708,13 @@ jobs:
       - name: Generate SonarCloud Quality Report
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
           "${SONARMARK_EXE}"
           --server https://sonarcloud.io
           --project-key demaconsulting_SonarMark
-          --branch ${{ github.ref_name }}
+          --branch "$BRANCH"
           --token "$SONAR_TOKEN"
           --report docs/code_quality/generated/sonar-quality.md
           --depth 1
@@ -708,10 +727,12 @@ jobs:
 
       - name: Generate Code Quality HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_quality/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_quality/generated/quality.html
 
@@ -769,10 +790,12 @@ jobs:
 
       - name: Generate Review Plan HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_review_plan/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_plan/generated/plan.html
 
@@ -785,10 +808,12 @@ jobs:
 
       - name: Generate Review Report HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/code_review_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_report/generated/report.html
 
@@ -831,10 +856,12 @@ jobs:
 
       - name: Generate Design HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/design/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/design/generated/design.html
 
@@ -862,10 +889,12 @@ jobs:
 
       - name: Generate Verification HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/verification/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/verification/generated/verification.html
 
@@ -893,10 +922,12 @@ jobs:
 
       - name: Generate User Guide HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/user_guide/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/user_guide/generated/user_guide.html
 
@@ -957,10 +988,12 @@ jobs:
 
       - name: Generate Requirements HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/requirements_doc/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_doc/generated/requirements.html
 
@@ -973,10 +1006,12 @@ jobs:
 
       - name: Generate Trace Matrix HTML with Pandoc
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet pandoc
           --defaults docs/requirements_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_report/generated/trace_matrix.html
 
