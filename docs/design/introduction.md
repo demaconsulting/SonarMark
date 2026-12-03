@@ -16,11 +16,14 @@ Local items:
 
 - **SonarMark**: system, subsystem, and unit design.
 
-OTS items:
+Runtime OTS items:
 
 - **DemaConsulting.HelpCards**: integration and usage design.
 - **DemaConsulting.TestResults**: integration and usage design.
-- **SysML2Tools**: integration and usage design.
+
+OTS tools:
+
+- **Toolchain**: integration and usage design of the build, test, documentation, and compliance tools.
 
 Shared Packages:
 
@@ -71,11 +74,17 @@ Each local software item has corresponding artifacts in parallel directory trees
 - Source: `src/DemaConsulting.SonarMark[/{SubsystemName}...]/{Item}.cs`
 - Tests: `test/DemaConsulting.SonarMark.Tests[/{SubsystemName}...]/{Item}Tests.cs`
 
-OTS items have integration/usage design documentation parallel to system folders:
+Runtime OTS items have integration/usage design documentation parallel to system folders:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+
+OTS tools have their documentation in an `ots/tools/` folder:
+
+- Requirements: `docs/reqstream/ots/tools/{tool-name}.yaml`
+- Design: `docs/design/ots/tools/{tool-name}.md`
+- Verification: `docs/verification/ots/tools/{tool-name}.md`
 
 Shared Packages have integration/usage design documentation parallel to system and OTS folders:
 

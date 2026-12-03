@@ -69,6 +69,7 @@ sections:
         tags: [quality]
         children:
           - SonarMark-OTS-SarifMark
+          - SonarMark-OTS-SonarScanner-Analysis
           - SonarMark-Shared-SonarMark-SelfValidation
           - SonarMark-Shared-SonarMark-ReportGeneration
 
@@ -110,6 +111,8 @@ sections:
           - SonarMark-OTS-Pandoc
           - SonarMark-OTS-WeasyPrint
           - SonarMark-OTS-FileAssert
+          - SonarMark-OTS-CanvasNet-PandocFilter
+          - SonarMark-OTS-CanvasNet-Render
 
       - id: SonarMark-Quality-TestInfrastructure
         title: >-
@@ -162,3 +165,24 @@ sections:
         tags: [quality]
         children:
           - SonarMark-OTS-SysML2Tools
+
+      - id: SonarMark-Quality-Linting
+        title: >-
+          The repository's YAML, Markdown, and spelling shall be checked on every
+          CI run, with fixable formatting problems repaired automatically.
+        justification: |
+          Well-formed YAML, consistent Markdown, and correct spelling keep the
+          configuration and the compliance documents trustworthy for maintainers and
+          reviewers. Checking them in the CI merge gate stops defects before they
+          reach a release, and repairing fixable formatting automatically leaves only
+          the problems that need a human decision.
+          This requirement is satisfied by its children: it is a non-atomic (grouping)
+          requirement, and verification evidence is carried by each atomic child
+          requirement's tests.
+        tags: [quality]
+        children:
+          - SonarMark-OTS-YamlLint-Lint
+          - SonarMark-OTS-YamlLint-Fix
+          - SonarMark-OTS-LintMark-Lint
+          - SonarMark-OTS-LintMark-Fix
+          - SonarMark-OTS-TextLint-SpellCheck

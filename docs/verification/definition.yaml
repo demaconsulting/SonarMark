@@ -7,6 +7,7 @@ resource-path:
   - docs/verification/sonar-mark/report-generation
   - docs/verification/sonar-mark/self-test
   - docs/verification/ots
+  - docs/verification/ots/tools
   - docs/verification/shared
   - docs/template
 
@@ -29,7 +30,21 @@ input-files:
   - docs/verification/ots.md
   - docs/verification/ots/test-results.md
   - docs/verification/ots/help-cards.md
-  - docs/verification/ots/sysml2tools.md
+  - docs/verification/ots/tools/buildmark.md
+  - docs/verification/ots/tools/canvasnet.md
+  - docs/verification/ots/tools/fileassert.md
+  - docs/verification/ots/tools/lintmark.md
+  - docs/verification/ots/tools/pandoc.md
+  - docs/verification/ots/tools/reqstream.md
+  - docs/verification/ots/tools/reviewmark.md
+  - docs/verification/ots/tools/sarifmark.md
+  - docs/verification/ots/tools/sonarscanner.md
+  - docs/verification/ots/tools/sysml2tools.md
+  - docs/verification/ots/tools/textlint.md
+  - docs/verification/ots/tools/versionmark.md
+  - docs/verification/ots/tools/weasyprint.md
+  - docs/verification/ots/tools/xunit.md
+  - docs/verification/ots/tools/yamllint.md
   - docs/verification/shared.md
   - docs/verification/shared/sonar-mark.md
 template: template.html

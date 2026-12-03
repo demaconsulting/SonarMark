@@ -25,6 +25,7 @@ sections:
             tags: [ots]
             tests:
               - SysML2Tools_RenderSvgSelfTest
+              - SysML2Tools_DesignDiagramsSvg
 
           - id: SonarMark-OTS-SysML2Tools
             title: SysML2Tools shall validate the SysML2 model and render its declared views to SVG diagrams.

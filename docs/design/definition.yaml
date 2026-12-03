@@ -8,6 +8,7 @@ resource-path:
   - docs/design/sonar-mark/report-generation
   - docs/design/sonar-mark/self-test
   - docs/design/ots
+  - docs/design/ots/tools
   - docs/design/shared
   - docs/images
   - docs/template
@@ -32,7 +33,21 @@ input-files:
   - docs/design/ots.md
   - docs/design/ots/test-results.md
   - docs/design/ots/help-cards.md
-  - docs/design/ots/sysml2tools.md
+  - docs/design/ots/tools/buildmark.md
+  - docs/design/ots/tools/canvasnet.md
+  - docs/design/ots/tools/fileassert.md
+  - docs/design/ots/tools/lintmark.md
+  - docs/design/ots/tools/pandoc.md
+  - docs/design/ots/tools/reqstream.md
+  - docs/design/ots/tools/reviewmark.md
+  - docs/design/ots/tools/sarifmark.md
+  - docs/design/ots/tools/sonarscanner.md
+  - docs/design/ots/tools/sysml2tools.md
+  - docs/design/ots/tools/textlint.md
+  - docs/design/ots/tools/versionmark.md
+  - docs/design/ots/tools/weasyprint.md
+  - docs/design/ots/tools/xunit.md
+  - docs/design/ots/tools/yamllint.md
   - docs/design/shared.md
   - docs/design/shared/sonar-mark.md
 template: template.html
