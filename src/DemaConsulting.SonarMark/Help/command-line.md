@@ -38,7 +38,7 @@ given in any order.
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
-| `--log <file>` | Also write the output to a file. |
+| `--log <file>` | Also write the output to a file. A missing folder is created. |
 | `--server <url>` | The server to read from; see [[sonar-server]]. |
 | `--project-key <key>` | The key of the project on the server. |
 | `--branch <name>` | The branch to read; default the main branch. |
@@ -61,7 +61,8 @@ prints writes the version to the log file only.
 `Error: ...` and exits 1 ([[#unknown-option]]). A value that is itself an
 option, as in `--server --enforce`, is an error too. These errors are
 found before `--silent` and `--log` take effect, so they are always
-printed and never logged.
+printed and never logged. Errors found later, such as a report that
+cannot be written, follow `--silent` and `--log`, and also exit 1.
 
 **Help.** `help` is a command, not an option, and must be the first
 argument. `--silent` and `--log` do not apply to it, and an unknown topic

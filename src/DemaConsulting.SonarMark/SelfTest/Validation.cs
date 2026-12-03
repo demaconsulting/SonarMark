@@ -24,6 +24,7 @@ using System.Text;
 using DemaConsulting.SonarMark.Cli;
 using DemaConsulting.SonarMark.ReportGeneration;
 using DemaConsulting.SonarMark.SonarIntegration;
+using DemaConsulting.SonarMark.Utilities;
 using DemaConsulting.TestResults.IO;
 
 namespace DemaConsulting.SonarMark.SelfTest;
@@ -104,6 +105,20 @@ internal static class Validation
     }
 
     /// <summary>
+    ///     Minimum width of the name column of the validation information table.
+    /// </summary>
+    private const int MinimumNameWidth = 19;
+
+    /// <summary>
+    ///     Minimum width of the value column of the validation information table.
+    /// </summary>
+    /// <remarks>
+    ///     Typical values fit in 50 characters; a longer value widens the whole column so every row
+    ///     of the table keeps the same width.
+    /// </remarks>
+    private const int MinimumValueWidth = 50;
+
+    /// <summary>
     ///     Prints the validation header with system information.
     /// </summary>
     /// <param name="context">The context for output.</param>
@@ -111,13 +126,27 @@ internal static class Validation
     {
         context.WriteLine($"{new string('#', context.Depth)} DEMA Consulting SonarMark");
         context.WriteLine("");
-        context.WriteLine("| Information         | Value                                              |");
-        context.WriteLine("| :------------------ | :------------------------------------------------- |");
-        context.WriteLine($"| SonarMark Version   | {Program.Version,-50} |");
-        context.WriteLine($"| Machine Name        | {Environment.MachineName,-50} |");
-        context.WriteLine($"| OS Version          | {RuntimeInformation.OSDescription,-50} |");
-        context.WriteLine($"| DotNet Runtime      | {RuntimeInformation.FrameworkDescription,-50} |");
-        context.WriteLine($"| Time Stamp          | {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC{"",-29} |");
+
+        // Collect the rows first so each column can be as wide as its longest entry
+        (string Name, string Value)[] rows =
+        [
+            ("SonarMark Version", Program.Version),
+            ("Machine Name", Environment.MachineName),
+            ("OS Version", RuntimeInformation.OSDescription),
+            ("DotNet Runtime", RuntimeInformation.FrameworkDescription),
+            ("Time Stamp", $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC")
+        ];
+        var nameWidth = Math.Max(MinimumNameWidth, rows.Max(row => row.Name.Length));
+        var valueWidth = Math.Max(MinimumValueWidth, rows.Max(row => row.Value.Length));
+
+        // Write the header, separator, and rows with the same column widths
+        context.WriteLine($"| {"Information".PadRight(nameWidth)} | {"Value".PadRight(valueWidth)} |");
+        context.WriteLine($"| :{new string('-', nameWidth - 1)} | :{new string('-', valueWidth - 1)} |");
+        foreach (var (name, value) in rows)
+        {
+            context.WriteLine($"| {name.PadRight(nameWidth)} | {value.PadRight(valueWidth)} |");
+        }
+
         context.WriteLine("");
     }
 
@@ -376,6 +405,8 @@ internal static class Validation
                 return;
             }
 
+            // Create the folder of the results file when it does not exist, then write the file
+            PathHelpers.CreateParentDirectory(context.ResultsFile);
             File.WriteAllText(context.ResultsFile, content);
             context.WriteLine($"Results written to {context.ResultsFile}");
         }

@@ -38,6 +38,9 @@ includes:
   # Report Generation subsystem
   - docs/reqstream/sonar-mark/report-generation/report-generation.yaml
   - docs/reqstream/sonar-mark/report-generation/sonar-quality-result.yaml
+  # Utilities subsystem
+  - docs/reqstream/sonar-mark/utilities/utilities.yaml
+  - docs/reqstream/sonar-mark/utilities/path-helpers.yaml
   # SelfTest subsystem
   - docs/reqstream/sonar-mark/self-test/self-test.yaml
   - docs/reqstream/sonar-mark/self-test/validation.yaml

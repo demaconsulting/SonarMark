@@ -13,7 +13,7 @@ able to confirm coverage completeness without reading test code.
 Local items covered by this document:
 
 - **SonarMark**: system, subsystem, and unit verification including the Program entry point, Cli subsystem,
-  SonarIntegration subsystem, ReportGeneration subsystem, and SelfTest subsystem.
+  SonarIntegration subsystem, ReportGeneration subsystem, SelfTest subsystem, and Utilities subsystem.
 
 Runtime OTS items covered by this document:
 

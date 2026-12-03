@@ -32,7 +32,8 @@ examples:
     expect: '--depth requires a depth between 1 and 6'
 ---
 `--report <file>` writes the results that the tool read from the server
-to a Markdown file ([[#report]]). An existing file is overwritten. The tool
+to a Markdown file ([[#report]]). An existing file is overwritten, and a
+missing folder is created. The tool
 prints `Quality report generated successfully.` when the file is written.
 
 **Layout.** The report has:

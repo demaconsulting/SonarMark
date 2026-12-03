@@ -225,6 +225,12 @@ tests:
         xml:
           - query: "//*[local-name()='svg']"
             count: 1
+      - pattern: docs/design/generated/UtilitiesView.svg
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
       - pattern: docs/design/generated/ToolchainView.svg
         count: 1
         min-size: 100

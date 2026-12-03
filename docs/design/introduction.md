@@ -1,8 +1,8 @@
 # Introduction
 
 This document contains the software design specification for the SonarMark system. SonarMark
-is a single .NET CLI tool organized into one system with four subsystems — Cli, SonarIntegration,
-ReportGeneration, and SelfTest — plus a top-level unit, Program, that serves as the entry point.
+is a single .NET CLI tool organized into one system with five subsystems — Cli, SonarIntegration,
+ReportGeneration, SelfTest, and Utilities — plus a top-level unit, Program, that serves as the entry point.
 
 ## Purpose
 
@@ -58,6 +58,7 @@ and the tool produces a markdown report and an exit code, with SelfTest providin
     - **SonarIntegration/** - SonarQube/SonarCloud API integration subsystem
     - **ReportGeneration/** - markdown report generation subsystem
     - **SelfTest/** - self-validation subsystem
+    - **Utilities/** - shared helper subsystem (output folders)
 - **test/** - test projects
   - **DemaConsulting.SonarMark.Tests/** - integration and unit tests
 

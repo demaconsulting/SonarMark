@@ -98,6 +98,8 @@ sections:
               developer communication and documentation.
             tests:
               - Program_Run_WithReportFile_WritesMarkdownToFile
+              - Program_Run_WithReportFileInMissingFolder_WritesReport
+              - Program_Run_WithReportFolderBlockedByFile_ReportsError
 
           - id: SonarMark-Program-Depth
             title: The tool shall support configurable report depth.
@@ -139,3 +141,20 @@ sections:
               consume only the tool's exit code.
             tests:
               - Program_Run_WithSilentFlag_SuppressesBannerOutput
+
+          - id: SonarMark-Program-ExpectedErrors
+            title: >-
+              The Program unit shall report a failure caused by arguments, files, input data, or the
+              server as a single `Error:` line on standard error and return exit code 1.
+            justification: |
+              These failures come from what the user supplied or from the server the user named, so
+              they are reported as a plain message rather than as an unexpected error with a stack
+              trace. Any other failure is still reported as an unexpected error and re-thrown so the
+              runtime records it. The `Program_Main_*` tests verify the report and exit code end to
+              end with an argument failure and a file failure; the `Program_IsExpectedError_*` tests
+              verify which failure types take that same path.
+            tests:
+              - Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName
+              - Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne
+              - Program_IsExpectedError_ExpectedFailure_ReturnsTrue
+              - Program_IsExpectedError_UnexpectedFailure_ReturnsFalse

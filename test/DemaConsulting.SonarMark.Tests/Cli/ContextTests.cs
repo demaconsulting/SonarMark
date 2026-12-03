@@ -726,6 +726,107 @@ public sealed class ContextTests : IDisposable
     }
 
     /// <summary>
+    ///     Test that an argument error message is exactly the intended text, with no parameter-name suffix.
+    /// </summary>
+    [Fact]
+    public void Context_Create_UnknownArgument_MessageHasNoParameterName()
+    {
+        // Arrange - an argument the tool does not know
+        string[] args = ["--unknown"];
+
+        // Act - parse the unknown argument
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(args));
+
+        // Assert - the message is the intended text only, as Program prints it to the user
+        Assert.Equal("Unsupported argument '--unknown'", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that an option of the tool given in place of the --log value is reported as a missing value.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlagFollowedByOption_ThrowsArgumentException()
+    {
+        // Arrange - another option of the tool where the log file name belongs
+        string[] args = ["--log", "--silent"];
+
+        // Act - parse the arguments
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(args));
+
+        // Assert - the usual missing-value error is reported instead of taking '--silent' as the file name
+        Assert.Equal("--log requires a filename argument", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that an option of the tool given in place of the --depth value is reported as a missing value.
+    /// </summary>
+    [Fact]
+    public void Context_Create_DepthFlagFollowedByOption_ThrowsArgumentException()
+    {
+        // Arrange - another option of the tool where the depth belongs
+        string[] args = ["--depth", "--silent"];
+
+        // Act - parse the arguments
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(args));
+
+        // Assert - the usual missing-value error is reported
+        Assert.Equal("--depth requires a depth argument", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that a value starting with '-' that is not an option of the tool is still accepted.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResultsFlagWithDashPrefixedValue_SetsResultsFile()
+    {
+        // Arrange - a file name that starts with '-' but is not an option name
+        string[] args = ["--results", "-results.trx"];
+
+        // Act - parse the arguments
+        using var context = Context.Create(args);
+
+        // Assert - the value is taken as the file name
+        Assert.Equal("-results.trx", context.ResultsFile);
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that --log creates the folder of the log file when it does not exist.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFileInMissingFolder_CreatesLogFile()
+    {
+        // Arrange - a log file path below a folder that does not exist
+        var logFile = Path.Combine(_testDirectory, "missing", "output.log");
+
+        // Act - open the log and write to it
+        using (var context = Context.Create(["--log", logFile, "--silent"]))
+        {
+            context.WriteLine("Test message");
+        }
+
+        // Assert - the folder and the log file were created
+        Assert.Contains("Test message", File.ReadAllText(logFile));
+    }
+
+    /// <summary>
+    ///     Test that --log reports an InvalidOperationException when the folder of the log file cannot be created.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFolderBlockedByFile_ThrowsInvalidOperationException()
+    {
+        // Arrange - a file that stands where the folder of the log file must be
+        var blockingFile = Path.Combine(_testDirectory, "blocking.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+
+        // Act - open a log file below the blocking file
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Context.Create(["--log", Path.Combine(blockingFile, "output.log")]));
+
+        // Assert - the usual log-open error is reported
+        Assert.StartsWith("Failed to open log file", exception.Message);
+    }
+    /// <summary>
     ///     Test creating a context with results file.
     /// </summary>
     [Fact]

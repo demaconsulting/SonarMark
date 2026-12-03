@@ -27,6 +27,7 @@ sections:
               - SonarMark-Cli-Context-Server
               - SonarMark-Cli-Context-ProjectKey
               - SonarMark-Cli-Context-Branch
+              - SonarMark-Cli-Context-ArgumentErrors
             tests:
               - Cli_VersionDispatch_WithVersionFlag_OutputsVersionString
               - Cli_HelpDispatch_WithHelpFlag_OutputsHelpText

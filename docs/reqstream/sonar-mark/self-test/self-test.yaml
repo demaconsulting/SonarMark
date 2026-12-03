@@ -13,6 +13,7 @@ sections:
               isolated environment without network access.
             children:
               - SonarMark-Validation-Run
+              - SonarMark-Validation-InformationTable
               - SonarMark-Validation-Depth
               - SonarMark-Validation-Results
               - SonarMark-Validation-TrxFormat

@@ -131,3 +131,16 @@ This scenario is tested by `IntegrationTest_ReportDepthWithoutValue_ShowsError`,
 `IntegrationTest_DepthWithoutValue_ShowsError`,
 `IntegrationTest_DepthWithInvalidValue_ShowsError`, and
 `IntegrationTest_DepthWithZero_ShowsError`.
+
+**SonarMark-Core-ErrorReporting**: When invoked with an unknown argument, the system prints an
+`Error:` line without a `(Parameter 'args')` suffix and exits 1; when the folder of the
+`--results` file cannot be created because a file has its name, it prints
+`Error: Failed to write results file:` and exits 1 instead of crashing.
+This scenario is tested by `IntegrationTest_InvalidArgument_ShowsError` and
+`IntegrationTest_ValidateWithResultsFolderBlockedByFile_ShowsError`.
+
+**SonarMark-Core-OutputFolder**: When invoked with `--validate --results` below a folder that does
+not exist, the system creates the folder and writes the results file with exit code 0; a folder
+that cannot be created is reported as an error with exit code 1.
+This scenario is tested by `IntegrationTest_ValidateWithResultsInMissingFolder_WritesResults` and
+`IntegrationTest_ValidateWithResultsFolderBlockedByFile_ShowsError`.

@@ -158,6 +158,18 @@ reviews:
       - docs/verification/sonar-mark/self-test.md
       - test/**/SelfTest/SelfTestTests.cs
 
+  # SonarMark-Utilities Review (one per subsystem)
+  - id: SonarMark-Utilities
+    title: Review that SonarMark Utilities Satisfies Subsystem Requirements
+    context:
+      - docs/design/sonar-mark.md
+      - docs/reqstream/sonar-mark/sonar-mark.yaml
+    paths:
+      - docs/reqstream/sonar-mark/utilities/utilities.yaml
+      - docs/design/sonar-mark/utilities.md
+      - docs/verification/sonar-mark/utilities.md
+      - test/**/Utilities/UtilitiesSubsystemTests.cs
+
   # SonarMark-Program Review (one per unit; direct unit under the system)
   - id: SonarMark-Program
     title: Review that SonarMark Program Implementation is Correct
@@ -276,6 +288,21 @@ reviews:
       - docs/verification/sonar-mark/self-test/validation.md
       - src/**/SelfTest/Validation.cs
       - test/**/SelfTest/ValidationTests.cs
+
+  # SonarMark-Utilities-PathHelpers Review (one per unit)
+  - id: SonarMark-Utilities-PathHelpers
+    title: Review that SonarMark Utilities PathHelpers Implementation is Correct
+    context:
+      - docs/design/sonar-mark.md
+      - docs/reqstream/sonar-mark/sonar-mark.yaml
+      - docs/design/sonar-mark/utilities.md
+      - docs/reqstream/sonar-mark/utilities/utilities.yaml
+    paths:
+      - docs/reqstream/sonar-mark/utilities/path-helpers.yaml
+      - docs/design/sonar-mark/utilities/path-helpers.md
+      - docs/verification/sonar-mark/utilities/path-helpers.md
+      - src/**/Utilities/PathHelpers.cs
+      - test/**/Utilities/PathHelpersTests.cs
 
   # OTS-TestResults Review (one per OTS item)
   - id: OTS-TestResults

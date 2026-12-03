@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.SonarMark.SonarIntegration;
+using DemaConsulting.SonarMark.Utilities;
 
 namespace DemaConsulting.SonarMark.Cli;
 
@@ -196,8 +197,11 @@ internal sealed class Context : IDisposable
     ///     Opens the log file for writing
     /// </summary>
     /// <param name="logFile">Log file path</param>
+    /// <remarks>
+    ///     The folder of the log file is created when it does not exist.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the log file cannot be opened due to file-system errors such as
+    ///     Thrown when the folder cannot be created or the log file cannot be opened due to file-system errors such as
     ///     <see cref="IOException" />, <see cref="UnauthorizedAccessException" />, or
     ///     invalid path characters.
     /// </exception>
@@ -205,6 +209,9 @@ internal sealed class Context : IDisposable
     {
         try
         {
+            // Create the folder of the log file when it does not exist
+            PathHelpers.CreateParentDirectory(logFile);
+
             _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
         }
         // Generic catch is justified here to wrap any file system exception with context.
@@ -379,7 +386,8 @@ internal sealed class Context : IDisposable
                     return index + 1;
 
                 default:
-                    throw new ArgumentException($"Unsupported argument '{arg}'", nameof(args));
+                    // No parameter name: Program prints the message, which must not end in "(Parameter 'args')"
+                    throw new ArgumentException($"Unsupported argument '{arg}'");
             }
         }
 
@@ -426,7 +434,7 @@ internal sealed class Context : IDisposable
         {
             if (index >= args.Length || KnownFlags.Contains(args[index]))
             {
-                throw new ArgumentException($"{arg} requires {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires {description}");
             }
 
             return args[index];
@@ -440,19 +448,20 @@ internal sealed class Context : IDisposable
         /// <param name="index">Current index</param>
         /// <returns>Argument value</returns>
         /// <exception cref="ArgumentException">
-        ///     Thrown when no value follows the argument or when the value is not a valid
-        ///     integer in the range 1–6.
+        ///     Thrown when no value follows the argument, when the next token is itself a recognized
+        ///     flag rather than a value, or when the value is not a valid integer in the range 1–6.
         /// </exception>
         private static int GetRequiredIntArgument(string arg, string[] args, int index)
         {
-            if (index >= args.Length)
+            // A missing value, or another option of the tool in its place, is a missing value
+            if (index >= args.Length || KnownFlags.Contains(args[index]))
             {
-                throw new ArgumentException($"{arg} requires a depth argument", nameof(args));
+                throw new ArgumentException($"{arg} requires a depth argument");
             }
 
             if (!int.TryParse(args[index], out var value) || value < 1 || value > 6)
             {
-                throw new ArgumentException($"{arg} requires a depth between 1 and 6", nameof(args));
+                throw new ArgumentException($"{arg} requires a depth between 1 and 6");
             }
 
             return value;

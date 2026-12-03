@@ -1,0 +1,23 @@
+---
+# SonarMark Utilities PathHelpers unit requirements
+sections:
+  - title: SonarMark Requirements
+    sections:
+      - title: Utilities Requirements
+        sections:
+          - title: PathHelpers Requirements
+            requirements:
+              - id: SonarMark-Utilities-PathHelpers-CreateParentDirectory
+                title: >-
+                  The PathHelpers unit shall create every missing folder of an output file path, leave
+                  an existing folder unchanged, and reject a blank path.
+                justification: |
+                  Writing into a folder that does not exist yet must work the way users expect. A
+                  folder that cannot be created (for example because a file has its name) must raise
+                  an exception that the caller reports as an error.
+                tests:
+                  - PathHelpers_CreateParentDirectory_MissingFolders_CreatesFolders
+                  - PathHelpers_CreateParentDirectory_ExistingFolder_LeavesFolderUnchanged
+                  - PathHelpers_CreateParentDirectory_BareFileName_DoesNotThrow
+                  - PathHelpers_CreateParentDirectory_BlankPath_ThrowsArgumentException
+                  - PathHelpers_CreateParentDirectory_FolderBlockedByFile_ThrowsIOException

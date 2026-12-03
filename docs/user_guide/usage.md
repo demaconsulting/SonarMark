@@ -80,7 +80,8 @@ sonarmark --server https://sonarcloud.io \
 
 #### `--log <file>`
 
-Write all output to a log file in addition to console output.
+Write all output to a log file in addition to console output. The folder of the log file is created when it
+does not exist, for example with `--log artifacts/logs/sonarmark.log`.
 
 ```bash
 sonarmark --server https://sonarcloud.io \
@@ -88,8 +89,10 @@ sonarmark --server https://sonarcloud.io \
   --log analysis.log
 ```
 
-Argument errors are found before `--silent` and `--log` take effect, so they are always printed and never
-logged.
+Argument errors, and a log file that cannot be opened, are found before `--silent` and `--log` take effect, so
+they are always printed and never logged. Errors found later, such as a report that cannot be written, follow
+`--silent` and `--log`: they are hidden from the console by `--silent`, written to the log file by `--log`, and
+still give exit code 1.
 
 ### SonarQube/SonarCloud Connection
 
@@ -155,7 +158,7 @@ sonarmark --server https://sonarcloud.io \
 #### `--report <file>`
 
 Export quality results to a markdown file. The file will contain quality gate status, conditions,
-issues, and security hot-spots.
+issues, and security hot-spots. The folder of the file is created when it does not exist.
 
 ```bash
 sonarmark --server https://sonarcloud.io \
@@ -206,7 +209,7 @@ sonarmark --validate
 #### `--results <file>`
 
 Write validation results to a file. Supports TRX (`.trx`) and JUnit XML (`.xml`) formats.
-Requires `--validate`.
+Requires `--validate`. The folder of the results file is created when it does not exist.
 
 ```bash
 # TRX format

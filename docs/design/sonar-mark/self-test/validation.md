@@ -27,7 +27,9 @@ are used internally: `JsonContentType` (`"application/json"`),
   results file is written if `context.ResultsFile` is non-null.
 
 Prints a validation header via `PrintValidationHeader` (which uses `context.Depth` for the
-heading level and displays SonarMark version, machine name, OS, .NET runtime, and timestamp),
+heading level and displays SonarMark version, machine name, OS, .NET runtime, and timestamp in a
+table whose header, separator, and rows share the same computed column widths: at least 19 and 50
+characters, widened to the longest name or value),
 creates a `TestResults` collection, runs the four test methods in sequence, prints pass/fail
 totals, and calls `WriteResultsFile` if a results path is set.
 
@@ -58,8 +60,9 @@ records `Passed` or `Failed`. Catches any unexpected exception via `HandleTestEx
 
 Inspects the file extension of `context.ResultsFile`: `.trx` triggers TRX serialization,
 `.xml` triggers JUnit XML serialization, any other extension writes an error via
-`context.WriteError` without writing a file. File I/O failures are caught and reported via
-`context.WriteError`.
+`context.WriteError` without writing a file. Before the file is written,
+`PathHelpers.CreateParentDirectory` creates its missing folder. File I/O failures, including a
+folder that cannot be created, are caught and reported via `context.WriteError`.
 
 #### Error Handling
 
@@ -78,6 +81,7 @@ mask the pass/fail summary already printed to the console.
 - **DemaConsulting.TestResults** — provides `TestResults`, `TestResult`, and `TestOutcome`
   types for collecting test results.
 - **DemaConsulting.TestResults.IO** — provides TRX and JUnit XML serialization.
+- **PathHelpers** — creates the missing folder of the results file before it is written.
 
 #### Callers
 
