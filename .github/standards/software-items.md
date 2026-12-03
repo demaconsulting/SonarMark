@@ -9,10 +9,10 @@ Categorize all software into six primary groups:
 
 - **Software Package**: Distributable unit delivered to end users or dependent
   systems, containing one software system with all its components. All software
-  systems are delivered as a software package. When consumed by a system outside
-  the producing program, our software package is treated as an OTS Software Item
-  by that system. When consumed by another repository within the same program,
-  it is treated as a Shared Package.
+  systems are delivered as a software package. Consumed outside the producing
+  program, our software package is an OTS Software Item; consumed by another
+  repository within the same program, a Shared Package; in its own repository,
+  neither.
 - **Software System**: Complete deliverable product including all components
   and external interfaces, contained within a software package
 - **Software Subsystem**: Major architectural component with well-defined
