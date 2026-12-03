@@ -61,7 +61,10 @@ yet cover something.
 
 # Key Configuration Files
 
-- **`.config/dotnet-tools.json`** - Local tool manifest for Continuous Compliance tools
+- **`.config/dotnet-tools.json`** - Local tool manifest for Continuous Compliance tools. SonarMark is not pinned
+  in it: CI self-validates and generates the SonarCloud quality report with the SonarMark built from this
+  repository. Run the fresh build with `dotnet run --project src/DemaConsulting.SonarMark --framework net10.0 --
+  <args>` (for example `... -- --validate` or `... -- help`)
 - **`.editorconfig`** - Code formatting rules
 - **`.clang-format`** - C/C++ formatting (if applicable)
 - **`.textlint.yaml`** - Spell-check configuration and technical term dictionary (TextLint)
