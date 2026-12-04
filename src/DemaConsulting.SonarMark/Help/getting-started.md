@@ -45,7 +45,7 @@ examples:
     language: shell
     save-as: first-report.sh
     description: Read a SonarCloud project and write its quality report. Needs the server.
-    content: '{{tool}} --server https://sonarcloud.io --project-key my-org_my-project --report quality.md'
+    content: 'dotnet {{tool}} --server https://sonarcloud.io --project-key my-org_my-project --report quality.md'
   - name: topic
     kind: command
     language: shell
@@ -83,8 +83,8 @@ writes them as a Markdown report, and can fail a build when the quality gate fai
    (more in [[quality-gates]]).
 
 The other topics write commands as `{{tool}} ...`, the global form; with a local tool, start them with
-`dotnet {{tool}}`. Print a topic with `{{tool}} help TOPIC`, find one with `{{tool}} help --search WORDS`, and add
---json to get any help answer as JSON.
+`dotnet {{tool}}`. Print a topic with `dotnet {{tool}} help TOPIC`, find one with
+`dotnet {{tool}} help --search WORDS`, and add --json to get any help answer as JSON.
 
 ## Install details
 
