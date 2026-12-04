@@ -97,5 +97,6 @@ sections:
               - SonarMark-Cli-HelpCommand-HelpVerb
               - SonarMark-Cli-HelpCommand-ValidCards
               - SonarMark-Cli-HelpCommand-LineWidth
+              - SonarMark-Cli-HelpCommand-TerminalWidth
             tests:
               - Cli_HelpCommand_TopicRequested_PrintsTopic
