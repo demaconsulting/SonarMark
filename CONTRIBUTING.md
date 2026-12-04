@@ -257,6 +257,11 @@ The built-in help (`sonarmark help`) is served from Markdown help cards in `src/
 which the DemaConsulting.HelpCards package embeds in the tool assembly. `Cli/HelpCommand.cs` is the only code that
 uses the package.
 
+- **Writing style.** Follow "Write for the Terminal" in the HelpCards guide (`docs/user_guide/writing-cards.md` of
+  demaconsulting/HelpCards): no tables (write `- TERM: description` lists), light markup without bold lead-ins, the
+  real command in a short fenced `shell` block, card and example links only as parenthetical references and never
+  inside backticks, the purpose of the topic first, and upper-case placeholders such as `FILE` or `N`. The rules
+  below add to that section.
 - **One file per topic.** The path below `Help/`, without `.md`, is the card id. `_source.md` names the source
   (`name:`) and sets `schema: 2`.
 - **Front matter.** Every card has a `title`, a `summary` (at most 80 characters for a topic, 100 otherwise), and
@@ -276,15 +281,18 @@ uses the package.
   before any request (for example without `--project-key`).
 - **Input files.** No example reads an input file. Describe the formats that the tool produces (the report, TRX,
   and JUnit) in prose, and show complete files only for formats that users author.
-- **Width.** A printed card may not be wider than 120 characters. Links print as full commands (`[[#name]]` as
-  about 50 characters) and `{{version}}` of a development build as about 46, so keep body lines near 75 characters
-  with at most one link each.
-- **Text.** Cards are linted and spell-checked like any Markdown file: no body line starting with `#`, no wide
-  tables, and every fenced block names its language.
+- **CI snippets.** A card that shows a GitHub Actions step never puts a `${{ }}` expression inside `run:`: pass
+  the value through the step's `env:` and read it in the script, as `"$VERSION"` with `shell: bash`.
+- **Width.** Text output re-flows paragraphs and list items at the requested width after links are expanded, so do
+  not wrap prose by hand around links. At `--width 80`, no line outside a fenced block may be wider than 80
+  characters, and no printed line may be wider than 120; fenced blocks keep their line breaks, so keep their lines
+  short.
+- **Text.** Cards are linted and spell-checked like any Markdown file: no body line starting with `#`, and every
+  fenced block names its language.
 
 Run `pwsh ./build.ps1 -Changed` after changing a card. The `HelpCommand` unit tests validate every card, with
-warnings treated as errors, and check its printed width; an integration test runs every command example against
-the built tool and compares the result with the card.
+warnings treated as errors, check its printed width, and check that its prose fits 80 columns at `--width 80`; an
+integration test runs every command example against the built tool and compares the result with the card.
 
 ## Quality Checks
 

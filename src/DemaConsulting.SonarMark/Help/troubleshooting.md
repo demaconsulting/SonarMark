@@ -41,47 +41,43 @@ examples:
     exit: 2
     expect: "Unknown help card 'no-such-topic'"
 ---
-**Exit codes.**
+Read the exit code first, then find the message you see below and apply the fix after it.
 
-| Code | Meaning |
-| --- | --- |
-| 0 | Success. |
-| 1 | An error, a failed self-test, or a failed gate with `--enforce`. |
-| 2 | A wrong `help` argument or an unknown help topic. |
+- 0: Success, also for a failed quality gate without --enforce.
+- 1: An error, a failed self-test, or a failed gate with --enforce.
+- 2: A wrong help argument or an unknown help topic.
 
-Errors are printed to standard error as `Error: ...` and set the exit
-code. Errors found during a run are hidden by `--silent` and kept in the
-`--log` file. Errors in the arguments, and a log file that cannot be
-opened, are found before the run starts: they are always printed and
-never logged ([[#bad-log]]).
+## Messages
 
-**Common messages.**
+- `--server parameter is required`, `--project-key parameter is required`: Add the option ([[sonar-server]]).
+- `HTTP 401 error from server`: The token is missing or wrong.
+- `HTTP 403 error from server`, `HTTP 404 error from server`: Usually the token is missing or its user cannot see
+  the project, or the project key or branch is wrong.
+- `An invalid request URI was provided`: Add https:// to --server (example: [[#no-scheme]]).
+- `Invalid ... response: missing ...`, `Invalid response: missing ...`: The address is usually not that of a
+  SonarQube or SonarCloud server.
+- `Quality gate failed`: --enforce found the gate status ERROR ([[quality-gates]]).
+- `Failed to write report`: A file stands where the folder of --report must be, or the file is locked. A missing
+  folder is created.
+- `Failed to open log file`: The --log path names a folder, a file stands where its folder must be, or the file is
+  locked (example: [[#bad-log]]).
+- `Unsupported argument`: A misspelled option, a stray value, or a help command that is not the first argument
+  ([[command-line]]).
+- `requires a ... argument`: The option before it needs a value.
+- `requires a depth between 1 and 6`: --depth takes a whole number from 1 to 6.
+- `Unknown help card`: The topic does not exist. The message lists the topics (example: [[#unknown-topic]]).
 
-- `--server parameter is required`, `--project-key parameter is required`:
-  add the option; see [[sonar-server]].
-- `HTTP 401 error from server`: the token is missing or wrong.
-- `HTTP 403` or `HTTP 404 error from server`: usually the token is
-  missing or its user cannot see the project, or the project key or
-  branch is wrong.
-- `An invalid request URI was provided`: add `https://` to `--server`
-  ([[#no-scheme]]).
-- `Invalid ... response: missing ...`: the address is usually not that of
-  a SonarQube or SonarCloud server.
-- `Quality gate failed`: `--enforce` found the gate status `ERROR`; see
-  [[quality-gates]].
-- `Failed to write report`: a file stands where the folder of `--report`
-  must be, or the file is locked. A missing folder is created.
-- `Failed to open log file`: the `--log` path names a folder, a file
-  stands where its folder must be, or the file is locked.
-- `Unsupported argument`: check the spelling against [[command-line]].
-  `help` must come first.
-- `requires a ... argument`: the option before it needs a value.
-- `Unknown help card`: the topic does not exist ([[#unknown-topic]]).
+## Server failures
 
-**Server failures.** When the server cannot be reached, or answers with
-something that is not JSON, the tool prints `Error: ...` and exits 1.
-Check the address, the network, and any proxy. Like an argument error,
-this message is always printed and never logged.
+When the server cannot be reached, or answers with something that is not JSON, the tool prints `Error: ...` and
+exits 1. Check the address, the network, and any proxy. Like an argument error, this message is always printed and
+never logged.
 
-**Unexpected errors.** Any other failure prints `Unexpected error: ...`
-followed by a stack trace, and exits with a code other than 0, 1, or 2.
+## Silent runs and the log file
+
+Errors are printed to standard error and set the exit code. Errors found during a run, such as a failed request,
+are hidden by --silent and kept in the --log file. Errors in the arguments, and a log file that cannot be opened,
+are found before the run starts: they are always printed and never reach the log file.
+
+Any other failure prints `Unexpected error: ...` followed by a stack trace, and exits with a code other than 0, 1,
+or 2.

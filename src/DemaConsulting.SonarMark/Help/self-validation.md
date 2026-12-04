@@ -41,25 +41,28 @@ examples:
     exit: 1
     expect: 'Unsupported results file format'
 ---
-`--validate` runs a short set of tests of the tool itself against a
-built-in mock server, in a temporary folder. It needs no server, token, or
-network, so a regulated project can show that the installed version works
-on its build machine.
+--validate runs a short set of tests of the tool itself against server answers built into the tool, in a temporary
+folder. It needs no server, token, or network, so a regulated project can show that the installed version works on
+its build machine. Add --results to record the outcome:
 
-**Report.** The output is Markdown. It starts with a heading and a table of
-the tool version, machine name, operating system, .NET runtime, and time
-stamp. Each test prints one line marked `Passed`, or `Failed` with a
-reason, and the report ends with `Total Tests`, `Passed`, and `Failed`
-lines. The exit code is 0 only when every test passes. `--depth` sets the
-level of the first heading, as [[#depth]] shows.
+```shell
+{{tool}} --validate
+{{tool}} --validate --results validation.trx
+```
 
-**Results files.** `--results <file>` also writes the outcome; the
-extension chooses the format. `.trx` writes a Visual Studio TRX file and
-`.xml` writes JUnit XML, both readable by CI test-report tasks. Any other
-extension is an error after the tests ran ([[#bad-extension]]). A missing
-folder of the file is created. `--result` is an older name of `--results`.
+The output is Markdown: a heading, a table of the tool version, machine name, operating system, .NET runtime, and
+time stamp, one line per test that ends in `Passed`, or in `Failed` and the reason, and then `Total Tests`, `Passed`,
+and `Failed` lines. The exit code is 0 only when every test passes. --depth N sets the level of the heading
+(example: [[#depth]]).
 
-**Evidence.** The tests have stable names, `SonarMark_QualityGateRetrieval`,
-`SonarMark_IssuesRetrieval`, `SonarMark_HotSpotsRetrieval`, and
-`SonarMark_MarkdownReportGeneration`, so a requirements file can list them
-as the tests that prove the tool works in its environment.
+## Results file
+
+The extension of --results FILE chooses the format: .trx writes a Visual Studio TRX file and .xml writes JUnit XML,
+both readable by CI test-report tasks. A missing folder of the file is created. Any other extension is an error
+after the tests ran (example: [[#bad-extension]]). --result is an older name of --results.
+
+## Evidence
+
+The tests have stable names, `SonarMark_QualityGateRetrieval`, `SonarMark_IssuesRetrieval`,
+`SonarMark_HotSpotsRetrieval`, and `SonarMark_MarkdownReportGeneration`, so a requirements file can list them as
+the tests that prove the tool works in its environment.
