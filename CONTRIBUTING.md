@@ -287,8 +287,9 @@ uses the package.
   not wrap prose by hand around links. At `--width 80`, no line outside a fenced block may be wider than 80
   characters, and no printed line may be wider than 120; fenced blocks keep their line breaks, so keep their lines
   short.
-- **Text.** Cards are linted and spell-checked like any Markdown file: no body line starting with `#`, and every
-  fenced block names its language.
+- **Text.** Cards are linted and spell-checked like any Markdown file, and every fenced block names its language.
+  Use `##` section headings (and deeper levels) to structure a card, but never a `# ` top-level heading (the title
+  is printed as one) or the headings that HelpCards generates: `## Cards`, `## Examples`, and `## See also`.
 
 Run `pwsh ./build.ps1 -Changed` after changing a card. The `HelpCommand` unit tests validate every card, with
 warnings treated as errors, check its printed width, and check that its prose fits 80 columns at `--width 80`; an
