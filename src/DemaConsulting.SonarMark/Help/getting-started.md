@@ -53,38 +53,52 @@ examples:
     content: '{{tool}} help command-line'
     expect: '--server'
 ---
-{{tool}} {{version}} is a .NET tool.
-It reads the analysis results of a project from a SonarQube or SonarCloud
-server and turns them into a Markdown report. It reads only from the
-server that `--server` names, and writes only the files that options
-name, apart from a temporary folder that `--validate` uses.
+{{tool}} reads the quality gate, issues, and security hot-spots of a project from a SonarQube or SonarCloud server,
+writes them as a Markdown report, and can fail a build when the quality gate fails.
 
-1. **Install it.** The tool needs the .NET 10 SDK or later. In CI, set it
-   up first when the runner has an older .NET, for example with
-   `actions/setup-dotnet` and `dotnet-version: 10.x`.
-   For a repository or CI, install it as a local tool. Run the commands
-   that [[#install-local]] prints once, without
-   `dotnet new tool-manifest` when `.config/dotnet-tools.json` exists, and
-   commit that file. In CI, run `dotnet tool restore` first, then run the
-   tool as `dotnet {{tool}}`, as in the commands that
-   [[#run-in-ci]] prints. For one machine, install it globally and
-   run it as `{{tool}}`:
+1. Install it in your repository as a local tool (needs the .NET 10 SDK or later). A local tool runs as
+   `dotnet {{tool}}`, as in every command below:
 
-   ```bash
-   dotnet tool install -g DemaConsulting.SonarMark
+   ```shell
+   dotnet new tool-manifest
+   dotnet tool install --local DemaConsulting.SonarMark
    ```
 
-2. **Check it.** The command that [[#version]] prints shows the version.
-   The command from [[#validate]] runs the built-in self-tests without a
-   server and exits 0 when all pass; see [[self-validation]].
-3. **Write a report.** Set the `SONAR_TOKEN` environment variable to a
-   token of the server, then run a command like [[#first-report]] with
-   your project key. It prints the quality gate status and the numbers of
-   issues and hot-spots, and writes the report. [[sonar-server]] explains
-   the server and the token, and [[reports]] describes the report.
-4. **Gate the build.** Add `--enforce` to exit 1 when the quality gate
-   fails; see [[quality-gates]].
+2. Check that it works. This runs the built-in self-tests without a server and exits 0 when all pass (more in
+   [[self-validation]]):
 
-Print any help topic with `{{tool}} help <topic>`, as in the command that
-[[#topic]] prints. Add `--search <words>` to find a topic, and `--json` to
-get any help answer as JSON.
+   ```shell
+   dotnet {{tool}} --validate
+   ```
+
+3. Set the SONAR_TOKEN environment variable to a token of the server (more in [[sonar-server]]), then read your
+   project and write its report (more in [[reports]]). The tool prints the quality gate status and the numbers of
+   issues and hot-spots:
+
+   ```shell
+   dotnet {{tool}} --server https://sonarcloud.io --project-key my-org_my-project --report quality.md
+   ```
+
+4. To fail the build when the quality gate fails, add --enforce: the run then exits 1 when the gate status is ERROR
+   (more in [[quality-gates]]).
+
+The other topics write commands as `{{tool}} ...`, the global form; with a local tool, start them with
+`dotnet {{tool}}`. Print a topic with `{{tool}} help TOPIC`, find one with `{{tool}} help --search WORDS`, and add
+--json to get any help answer as JSON.
+
+## Install details
+
+Skip `dotnet new tool-manifest` when .config/dotnet-tools.json already exists, and commit that file. In CI, set up
+.NET 10 first when the runner has an older one (for example actions/setup-dotnet with `dotnet-version: 10.x`), then
+restore the tools and run them with the `dotnet` prefix:
+
+```shell
+dotnet tool restore
+dotnet {{tool}} --version
+```
+
+For one machine, install it globally with `dotnet tool install -g DemaConsulting.SonarMark` and run it as {{tool}},
+without the `dotnet` prefix.
+
+{{tool}} reads only from the server that --server names, and writes only the files that options name, apart from a
+temporary folder that --validate uses. This help describes {{tool}} {{version}}.

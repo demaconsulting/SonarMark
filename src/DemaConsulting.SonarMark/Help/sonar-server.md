@@ -33,29 +33,37 @@ examples:
     exit: 1
     expect: 'Error: --project-key parameter is required'
 ---
-{{tool}} reads the results of one project from a SonarQube server or from
-SonarCloud. Every run other than `help`, `--help`, `--version`, and
-`--validate` needs `--server` and `--project-key`; without them the tool stops before
-it sends any request ([[#missing-key]]).
+{{tool}} reads the results of one project from a SonarQube server or from SonarCloud. Name the server, the project
+key, and optionally a branch; the token comes from the SONAR_TOKEN environment variable:
 
-**Server.** `--server` takes the full address with its scheme, such as
-`https://sonarcloud.io` ([[#sonarcloud]]) or the address of your own
-SonarQube server. A trailing `/` is ignored.
+```shell
+{{tool}} --server https://sonarcloud.io --project-key my-org_my-project
+{{tool}} --server https://sonar.example.com --project-key my-project --branch develop
+```
 
-**Project and branch.** `--project-key` is the key that the server shows
-for the project. `--branch` reads one branch ([[#branch]]); without it the
-server reports its main branch.
+Every run other than help, --help, --version, and --validate needs --server and --project-key; without them the
+tool stops before it sends any request (example: [[#missing-key]]).
 
-**Token.** The token comes from `--token`, or else from the `SONAR_TOKEN`
-environment variable; `--token` wins. Prefer the variable, for example
-set from a CI secret, so that the token stays out of command lines and
-logs. {{tool}} never prints it. Use the token of a user who can browse the
-project. Without a token the requests are anonymous, which works only
+## Server
+
+--server takes the full address with its scheme, such as `https://sonarcloud.io` or the address of your own SonarQube
+server (example: [[#sonarcloud]]). A trailing / is ignored.
+
+## Project and branch
+
+--project-key is the key that the server shows for the project. --branch reads one branch (example: [[#branch]]);
+without it the server reports its main branch.
+
+## Token
+
+The token comes from --token, or else from the SONAR_TOKEN environment variable; --token wins. Prefer the variable,
+for example set from a CI secret, so that the token stays out of command lines and logs. {{tool}} never prints it.
+Use the token of a user who can browse the project. Without a token the requests are anonymous, which works only
 when the server allows anonymous access to the project.
 
-**What is read.** The tool only reads: the project name, the quality gate
-status and its conditions, the metric names, the open and confirmed
-issues, and the security hot-spots. It changes nothing on the server.
+## What is read
 
-The `[snippet]` examples need a live server and a token. Replace the
-server, project key, and branch with your own.
+The tool only reads: the project name, the quality gate status and its conditions, the metric names, the open and
+confirmed issues, and the security hot-spots. It changes nothing on the server.
+
+The [snippet] examples need a live server and a token. Replace the server, project key, and branch with your own.
