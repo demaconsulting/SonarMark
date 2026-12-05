@@ -409,39 +409,15 @@ public class SonarQubeClientTests
     }
 
     /// <summary>
-    ///     Test that when a branch is specified the branch-scoped endpoints include the branch query parameter
+    ///     Test that when a branch is specified the branch-scoped endpoints include exactly that branch as the
+    ///     branch query parameter, and the project-name and metrics requests carry no branch parameter
     /// </summary>
     [Fact]
     public async Task SonarQubeClient_GetQualityResultByBranchAsync_WithBranch_IncludesBranchInAllRequests()
     {
         // Arrange - build mock handler that serves all required API responses
         var handler = new MockHttpMessageHandler();
-
-        // Component show response
-        handler.EnqueueResponse(OkJson("""
-            {"component":{"key":"my-project","name":"My Project"}}
-            """));
-
-        // Quality gate status response — no conditions
-        handler.EnqueueResponse(OkJson("""
-            {"projectStatus":{"status":"OK","conditions":[]}}
-            """));
-
-        // Metrics search response
-        handler.EnqueueResponse(OkJson("""
-            {"metrics":[]}
-            """));
-
-        // Issues — none
-        handler.EnqueueResponse(OkJson("""
-            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
-            """));
-
-        // Hot-spots — none
-        handler.EnqueueResponse(OkJson("""
-            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
-            """));
-
+        EnqueueEmptyQualityResultResponses(handler);
         using var httpClient = new HttpClient(handler);
         using var client = new SonarQubeClient(httpClient, false);
 
@@ -455,36 +431,116 @@ public class SonarQubeClientTests
         // Assert - all five requests were made
         Assert.Equal(5, handler.CapturedRequests.Count);
 
-        // The branch parameter is applicable to the quality gate, issues, and hot-spots endpoints.
-        static Uri FindRequest(IReadOnlyList<Uri?> requests, string pathFragment)
+        // Assert - the quality gate, issues, and hot-spots requests carry exactly the requested branch
+        foreach (var endpoint in ScopedEndpoints)
         {
-            foreach (var requestUri in requests)
-            {
-                if (requestUri != null &&
-                    requestUri.AbsolutePath.Contains(pathFragment, StringComparison.Ordinal))
-                {
-                    return requestUri;
-                }
-            }
-
-            throw new InvalidOperationException($"Expected request for '{pathFragment}' was not sent.");
+            Assert.Equal("feature-branch", GetQueryValue(FindRequest(handler.CapturedRequests, endpoint), "branch"));
         }
 
-        Assert.Contains("branch=feature-branch", FindRequest(handler.CapturedRequests, "/api/qualitygates/project_status").Query, StringComparison.Ordinal);
-        Assert.Contains("branch=feature-branch", FindRequest(handler.CapturedRequests, "/api/issues/search").Query, StringComparison.Ordinal);
-        Assert.Contains("branch=feature-branch", FindRequest(handler.CapturedRequests, "/api/hotspots/search").Query, StringComparison.Ordinal);
+        // Assert - the project-name and metrics requests are not scoped to the branch
+        foreach (var endpoint in UnscopedEndpoints)
+        {
+            Assert.DoesNotContain("branch=", FindRequest(handler.CapturedRequests, endpoint).Query, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
-    ///     Test that when a pull request is specified the analysis-scoped endpoints include the pull request
-    ///     query parameter in place of a branch, and the result carries the pull request key
+    ///     Test that when a pull request is specified the analysis-scoped endpoints include exactly that key as the
+    ///     pull request query parameter in place of a branch, the project-name and metrics requests carry no pull
+    ///     request parameter, and the result carries the pull request key
     /// </summary>
     [Fact]
     public async Task SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests()
     {
         // Arrange - build mock handler that serves all required API responses
         var handler = new MockHttpMessageHandler();
+        EnqueueEmptyQualityResultResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
 
+        // Act - call with an explicit pull request key
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            pullRequest: "42",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - all five requests were made
+        Assert.Equal(5, handler.CapturedRequests.Count);
+
+        // Assert - the quality gate, issues, and hot-spots requests carry exactly the requested key
+        // (parsed, so a key such as 420 would not pass)
+        foreach (var endpoint in ScopedEndpoints)
+        {
+            Assert.Equal("42", GetQueryValue(FindRequest(handler.CapturedRequests, endpoint), "pullRequest"));
+        }
+
+        // Assert - the project-name and metrics requests are not scoped to the pull request
+        foreach (var endpoint in UnscopedEndpoints)
+        {
+            Assert.DoesNotContain("pullRequest=", FindRequest(handler.CapturedRequests, endpoint).Query, StringComparison.Ordinal);
+        }
+
+        // Assert - no request reads a branch, and the result identifies the pull request
+        Assert.DoesNotContain(
+            handler.CapturedRequests,
+            r => r != null && r.Query.Contains("branch=", StringComparison.Ordinal));
+        Assert.Equal("42", result.PullRequest);
+    }
+
+    /// <summary>
+    ///     Test that a pull request key containing a reserved character is URL-encoded on every request it scopes
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_PullRequestWithReservedCharacter_UrlEncodesPullRequest()
+    {
+        // Arrange - build mock handler that serves all required API responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueEmptyQualityResultResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - call with a pull request key containing a slash, which is reserved in URLs
+        await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            pullRequest: "pr/42",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - the quality gate, issues, and hot-spots requests carry the encoded key pr%2F42
+        foreach (var endpoint in ScopedEndpoints)
+        {
+            var query = FindRequest(handler.CapturedRequests, endpoint).Query.TrimStart('?').Split('&');
+            Assert.Contains("pullRequest=pr%2F42", query);
+        }
+    }
+
+    /// <summary>
+    ///     Endpoints whose requests are scoped to the requested branch or pull request.
+    /// </summary>
+    private static readonly string[] ScopedEndpoints =
+    [
+        "/api/qualitygates/project_status",
+        "/api/issues/search",
+        "/api/hotspots/search"
+    ];
+
+    /// <summary>
+    ///     Endpoints whose requests are the same for every analysis and so are never scoped.
+    /// </summary>
+    private static readonly string[] UnscopedEndpoints =
+    [
+        "/api/components/show",
+        "/api/metrics/search"
+    ];
+
+    /// <summary>
+    ///     Queues the five responses of a quality result with no conditions, issues, or hot-spots, in the order
+    ///     the client requests them.
+    /// </summary>
+    /// <param name="handler">Mock handler to queue the responses on.</param>
+    private static void EnqueueEmptyQualityResultResponses(MockHttpMessageHandler handler)
+    {
         // Component show response
         handler.EnqueueResponse(OkJson("""
             {"component":{"key":"my-project","name":"My Project"}}
@@ -509,46 +565,38 @@ public class SonarQubeClientTests
         handler.EnqueueResponse(OkJson("""
             {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
             """));
-
-        using var httpClient = new HttpClient(handler);
-        using var client = new SonarQubeClient(httpClient, false);
-
-        // Act - call with an explicit pull request key
-        var result = await client.GetQualityResultByBranchAsync(
-            "https://sonar.example.com",
-            "my-project",
-            pullRequest: "42",
-            cancellationToken: TestContext.Current.CancellationToken);
-
-        // Assert - all five requests were made
-        Assert.Equal(5, handler.CapturedRequests.Count);
-
-        // The pull request parameter is applicable to the quality gate, issues, and hot-spots endpoints
-        static Uri FindRequest(IReadOnlyList<Uri?> requests, string pathFragment)
-        {
-            foreach (var requestUri in requests)
-            {
-                if (requestUri != null &&
-                    requestUri.AbsolutePath.Contains(pathFragment, StringComparison.Ordinal))
-                {
-                    return requestUri;
-                }
-            }
-
-            throw new InvalidOperationException($"Expected request for '{pathFragment}' was not sent.");
-        }
-
-        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/qualitygates/project_status").Query, StringComparison.Ordinal);
-        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/issues/search").Query, StringComparison.Ordinal);
-        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/hotspots/search").Query, StringComparison.Ordinal);
-
-        // Assert - no request reads a branch, and the result identifies the pull request
-        Assert.DoesNotContain(
-            handler.CapturedRequests,
-            r => r != null && r.Query.Contains("branch=", StringComparison.Ordinal));
-        Assert.Equal("42", result.PullRequest);
     }
 
+    /// <summary>
+    ///     Finds the captured request sent to an endpoint.
+    /// </summary>
+    /// <param name="requests">Captured request URIs.</param>
+    /// <param name="pathFragment">Part of the endpoint path to look for.</param>
+    /// <returns>The first captured request whose path contains <paramref name="pathFragment"/>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no request was sent to the endpoint.</exception>
+    private static Uri FindRequest(IReadOnlyList<Uri?> requests, string pathFragment)
+    {
+        foreach (var requestUri in requests)
+        {
+            if (requestUri != null &&
+                requestUri.AbsolutePath.Contains(pathFragment, StringComparison.Ordinal))
+            {
+                return requestUri;
+            }
+        }
+
+        throw new InvalidOperationException($"Expected request for '{pathFragment}' was not sent.");
+    }
+
+    /// <summary>
+    ///     Gets the decoded value of one query parameter of a request, so tests compare exact values rather
+    ///     than substrings.
+    /// </summary>
+    /// <param name="requestUri">Request URI to read.</param>
+    /// <param name="name">Query parameter name.</param>
+    /// <returns>The decoded parameter value, or null when the parameter is absent.</returns>
+    private static string? GetQueryValue(Uri requestUri, string name) =>
+        System.Web.HttpUtility.ParseQueryString(requestUri.Query)[name];
     /// <summary>
     ///     Test that giving both a branch and a pull request throws ArgumentException before any request
     /// </summary>

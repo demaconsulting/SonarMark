@@ -94,11 +94,13 @@ public class SonarQualityResultTests
         // Act
         var markdown = result.ToMarkdown(1);
 
-        // Assert - verify the markdown contains expected elements
+        // Assert - verify the markdown contains expected elements; the exact dashboard line proves that a
+        // result without a pull request links to the project with no pullRequest suffix
         Assert.NotNull(markdown);
         Assert.Contains("# Test Project Sonar Analysis", markdown);
-        Assert.Contains("**Dashboard:**", markdown);
-        Assert.Contains("https://sonarcloud.io/dashboard?id=test_project", markdown);
+        Assert.Contains(
+            "**Dashboard:** <https://sonarcloud.io/dashboard?id=test_project>" + Environment.NewLine,
+            markdown);
         Assert.Contains("**Quality Gate Status:** ERROR", markdown);
         Assert.Contains("## Conditions", markdown);
         Assert.Contains("| Metric | Status | Comparator | Threshold | Actual |", markdown);

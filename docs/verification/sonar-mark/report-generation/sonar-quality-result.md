@@ -29,7 +29,9 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **Depth1ProducesCorrectOutput**: `ToMarkdown(1)` produces a markdown report with a level-1 heading and
-all mandatory sections, confirming that the default depth renders correctly.
+all mandatory sections, and a result without a pull request has exactly the dashboard line
+`**Dashboard:** <https://sonarcloud.io/dashboard?id=test_project>` with no `pullRequest` suffix,
+confirming that the default depth renders correctly.
 This scenario is tested by `SonarQualityResult_ToMarkdown_Depth1_ProducesCorrectOutput`.
 
 **WithPullRequestIncludesPullRequestInDashboardLink**: When `PullRequest` is `pr/42`, the dashboard

@@ -210,12 +210,13 @@ sections:
           - IntegrationTest_BranchParameter_IsAccepted
 
       - id: SonarMark-Core-PullRequest
-        title: The system shall accept the --pull-request flag to report the analysis of one pull request.
+        title: The system shall accept the --pull-request flag to select the pull request analysis to report.
         justification: |
           SonarQube/SonarCloud analyze pull requests separately from branches, and a CI pipeline
           for a pull request needs the quality gate, issues, and hot-spots of that pull request
           rather than of the main branch. Verifying end-to-end that the flag is accepted confirms
-          that pull request selection is correctly parsed and forwarded.
+          that pull request selection is part of the command-line interface; the scoping of the
+          server requests and the report is verified by the child requirements.
         tags: [system]
         children:
           - SonarMark-Cli-Context-PullRequest

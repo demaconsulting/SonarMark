@@ -98,7 +98,8 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <remarks>
     ///     The key is an opaque string as shown by the server (for example a pull request number); it is
-    ///     <see langword="null" /> when <c>--pull-request</c> is not given. It is never set together with
+    ///     <see langword="null" /> when <c>--pull-request</c> is not given, and never empty or whitespace-only
+    ///     when given, because a blank key is rejected. It is never set together with
     ///     <see cref="Branch" />: <see cref="Create(string[])" /> rejects that combination.
     /// </remarks>
     public string? PullRequest { get; private init; }
@@ -132,8 +133,8 @@ internal sealed class Context : IDisposable
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when arguments are invalid, including when both <c>--branch</c> and
-    ///     <c>--pull-request</c> are given.
+    ///     Thrown when arguments are invalid, including when the <c>--pull-request</c> key is empty or
+    ///     whitespace-only, or when both <c>--branch</c> and <c>--pull-request</c> are given.
     /// </exception>
     /// <remarks>
     ///     This factory method is the primary public entry point for creating a <see cref="Context" />.
@@ -158,8 +159,8 @@ internal sealed class Context : IDisposable
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when arguments are invalid, including when both <c>--branch</c> and
-    ///     <c>--pull-request</c> are given.
+    ///     Thrown when arguments are invalid, including when the <c>--pull-request</c> key is empty or
+    ///     whitespace-only, or when both <c>--branch</c> and <c>--pull-request</c> are given.
     /// </exception>
     /// <remarks>
     ///     This overload supports test injection of a mock <see cref="SonarQubeClient" /> without
@@ -303,6 +304,10 @@ internal sealed class Context : IDisposable
         /// <summary>
         ///     Gets the pull request key to query.
         /// </summary>
+        /// <remarks>
+        ///     Null when <c>--pull-request</c> was not given; otherwise never empty or whitespace-only,
+        ///     because parsing rejects a blank key.
+        /// </remarks>
         public string? PullRequest { get; private set; }
 
         /// <summary>
@@ -321,7 +326,8 @@ internal sealed class Context : IDisposable
         /// <param name="args">Command-line arguments.</param>
         /// <exception cref="ArgumentException">
         ///     Thrown for unrecognized flags, missing required argument values,
-        ///     out-of-range depth values (not 1–6), or when both <c>--branch</c> and
+        ///     out-of-range depth values (not 1–6), an empty or whitespace-only
+        ///     <c>--pull-request</c> key, or when both <c>--branch</c> and
         ///     <c>--pull-request</c> are given.
         /// </exception>
         public void ParseArguments(string[] args)
@@ -351,8 +357,9 @@ internal sealed class Context : IDisposable
         /// <param name="index">Current index</param>
         /// <returns>Updated index</returns>
         /// <exception cref="ArgumentException">
-        ///     Thrown for unrecognized flags, missing required argument values, or
-        ///     out-of-range depth values (not 1–6).
+        ///     Thrown for unrecognized flags, missing required argument values,
+        ///     out-of-range depth values (not 1–6), or an empty or whitespace-only
+        ///     <c>--pull-request</c> key.
         /// </exception>
         private int ParseArgument(string arg, string[] args, int index)
         {
@@ -412,6 +419,14 @@ internal sealed class Context : IDisposable
 
                 case "--pull-request":
                     PullRequest = GetRequiredStringArgument(arg, args, index, "a pull request key argument");
+
+                    // A blank key (for example an empty CI variable) would otherwise be ignored downstream
+                    // and silently report the default branch, so it is rejected as an argument error
+                    if (string.IsNullOrWhiteSpace(PullRequest))
+                    {
+                        throw new ArgumentException($"{arg} requires a non-empty pull request key");
+                    }
+
                     return index + 1;
 
                 // Accept --result as a legacy alias so older scripts continue working

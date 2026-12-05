@@ -144,8 +144,10 @@ When invoked for SonarQube analysis, data moves through the system in the follow
 3. `Program.ProcessSonarAnalysis` validates that `--server` and `--project-key` are present
    before any network activity begins.
 4. `SonarQubeClient.GetQualityResultByBranchAsync` issues async HTTP requests to five
-   SonarQube/SonarCloud API endpoints, scoped to the branch or pull request, and assembles the
-   results into a `SonarQualityResult`.
+   SonarQube/SonarCloud API endpoints and assembles the results into a `SonarQualityResult`.
+   Only the quality gate, issues, and hot-spots requests are scoped to the branch or pull
+   request; the project-name and metric-name requests are not, because that data does not
+   differ between analyses.
 5. `SonarQualityResult.ToMarkdown` renders the aggregated data as a markdown report string.
 6. `PathHelpers.CreateParentDirectory` creates the folder of the `--report` path when it is
    missing, and `File.WriteAllText` writes the rendered markdown to it.

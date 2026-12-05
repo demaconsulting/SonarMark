@@ -132,8 +132,10 @@ sonarmark --server https://sonarcloud.io \
 #### `--pull-request <key>`
 
 Pull request key to query. The key is the one SonarQube/SonarCloud shows for the pull request,
-usually its number; SonarMark passes it to the server unchanged. `--pull-request` cannot be combined
-with `--branch`: giving both prints
+usually its number; SonarMark passes it to the server as given (URL-encoded). An empty or
+whitespace-only key, for example from an unset CI variable, prints
+`Error: --pull-request requires a non-empty pull request key` and exits with code 1. `--pull-request`
+cannot be combined with `--branch`: giving both prints
 `Error: --branch and --pull-request cannot be used together` and exits with code 1.
 
 ```bash

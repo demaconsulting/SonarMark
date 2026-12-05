@@ -582,6 +582,25 @@ public sealed class ContextTests : IDisposable
     }
 
     /// <summary>
+    ///     Test creating a context with an empty or whitespace-only pull request key, which would
+    ///     otherwise silently report the default branch.
+    /// </summary>
+    /// <param name="key">The blank pull request key.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Context_Create_BlankPullRequest_ThrowsException(string key)
+    {
+        // Arrange - no setup required
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(() => Context.Create(["--pull-request", key]));
+
+        // Assert - the blank key is reported as an argument error with no parameter-name suffix
+        Assert.Equal("--pull-request requires a non-empty pull request key", ex.Message);
+    }
+
+    /// <summary>
     ///     Test creating a context with both a branch and a pull request, in either order.
     /// </summary>
     /// <param name="firstFlag">The option given first.</param>

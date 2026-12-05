@@ -65,6 +65,7 @@ Read the exit code first, then find the message you see below and apply the fix 
   ([[command-line]]).
 - `requires a ... argument`: The option before it needs a value.
 - `requires a depth between 1 and 6`: --depth takes a whole number from 1 to 6.
+- `--pull-request requires a non-empty pull request key`: The key is empty or blank, often an unset CI variable.
 - `--branch and --pull-request cannot be used together`: Give only one of them ([[sonar-server]]).
 - `Unknown help card`: The topic does not exist. The message lists the topics (example: [[#unknown-topic]]).
 

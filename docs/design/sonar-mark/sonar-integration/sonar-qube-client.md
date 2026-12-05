@@ -141,7 +141,11 @@ and `paging.total` from each response to determine whether more pages remain. St
 Non-2xx HTTP responses raise `InvalidOperationException` with the HTTP status code and reason
 phrase in the message. Missing required JSON properties raise `InvalidOperationException` with
 a descriptive message. `JsonDocument.Parse` errors raise `JsonException`, which propagates to
-the caller uncaught. All exceptions propagate to `Program.ProcessSonarAnalysis`, which catches
+the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null, empty, or
+whitespace server URL or project key) and a branch given together with a pull request raise
+`ArgumentException` (or `ArgumentNullException`); these are contract violations that the
+`Context` argument validation and `Program.ProcessSonarAnalysis` prevent before the client is
+called. All exceptions propagate to `Program.ProcessSonarAnalysis`, which catches
 `InvalidOperationException` and reports it via `context.WriteError`.
 
 #### Dependencies

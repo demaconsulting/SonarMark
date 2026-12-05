@@ -25,6 +25,8 @@ N/A - standard test environment.
   mocked `/api/hotspots/search` response.
 - `GetQualityResultByBranchAsync` throws `ArgumentNullException` when the server URL is null, before
   any HTTP call is made.
+- `GetQualityResultByBranchAsync` with a pull request key scopes the quality gate, issues, and
+  hot-spots requests to that pull request and sends no branch parameter.
 - `GetQualityResultByBranchAsync` throws `InvalidOperationException` when the server returns a
   non-2xx HTTP response.
 - `GetQualityResultByBranchAsync` throws `JsonException` when the server returns a malformed JSON body.
@@ -46,6 +48,13 @@ This scenario is tested by `SonarIntegration_FetchQualityResult_MockedIssueInRes
 handler returns a `SonarQualityResult` containing the hot-spots defined in the canned API response,
 confirming that security hot-spot parsing and assembly work correctly within the subsystem.
 This scenario is tested by `SonarIntegration_FetchQualityResult_MockedHotSpotInResponse_ReturnsHotSpots`.
+
+**FetchQualityResultWithPullRequestScopesRequestsToPullRequest**:
+`SonarQubeClient.GetQualityResultByBranchAsync` called with the pull request key `42` sends the parsed
+query parameter `pullRequest` with exactly the value `42` on each quality gate, issues, and hot-spots
+request, sends no `branch` parameter on any request, and returns a `SonarQualityResult` whose
+`PullRequest` is `42`, confirming that the subsystem reads and identifies the pull request analysis.
+This scenario is tested by `SonarIntegration_FetchQualityResult_WithPullRequest_ScopesRequestsToPullRequest`.
 
 **GetQualityResultNullServerUrlThrowsArgumentNullException**: `SonarQubeClient.GetQualityResultByBranchAsync`
 called with a null server URL throws `ArgumentNullException` before any HTTP call is made, confirming

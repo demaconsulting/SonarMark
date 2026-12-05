@@ -19,6 +19,7 @@ N/A - standard test environment.
   `Silent=false`, `Validate=false`, `Depth=1`, and `ExitCode=0`.
 - Invalid or missing argument values throw `ArgumentException` with a descriptive message.
 - `--branch` together with `--pull-request` throws `ArgumentException`.
+- An empty or whitespace-only `--pull-request` key throws `ArgumentException`.
 - `WriteError` always sets `ExitCode` to 1 regardless of silent mode.
 - The `SONAR_TOKEN` environment variable is used as a fallback for the authentication token when
   `--token` is not supplied on the command line.
@@ -132,9 +133,15 @@ This scenario is tested by `Context_Create_PullRequest_SetsPullRequestProperty`.
 
 **MissingPullRequestThrowsException**: `--pull-request` without a following value throws
 `ArgumentException` containing the flag name, confirming that the key value is required. The same
-error for `--pull-request` followed by another option is covered by
-`Context_Create_StringFlagFollowedByFlag_ThrowsException`.
+error for `--pull-request` followed by another option is covered by the
+*StringFlagFollowedByFlagThrowsException* scenario.
 This scenario is tested by `Context_Create_MissingPullRequest_ThrowsException`.
+
+**BlankPullRequestThrowsException**: `--pull-request` with an empty or whitespace-only key throws
+`ArgumentException` with exactly the message `--pull-request requires a non-empty pull request key`,
+confirming that a blank key (for example an unset CI variable) is reported as an argument error instead
+of silently reporting the default branch.
+This scenario is tested by `Context_Create_BlankPullRequest_ThrowsException`.
 
 **BranchAndPullRequestThrowsException**: `--branch` together with `--pull-request`, in either order,
 throws `ArgumentException` with exactly the message `--branch and --pull-request cannot be used
@@ -206,6 +213,13 @@ This scenario is tested by `Context_Create_UnknownArgument_MessageHasNoParameter
 **LogFlagFollowedByOptionThrowsArgumentException**: `--log --silent` reports
 `--log requires a filename argument` instead of taking `--silent` as the file name.
 This scenario is tested by `Context_Create_LogFlagFollowedByOption_ThrowsArgumentException`.
+
+**StringFlagFollowedByFlagThrowsException**: Each string-valued option (`--token`, `--server`,
+`--project-key`, `--branch`, `--pull-request`, `--report`, `--results`, `--result`, and `--log`)
+immediately followed by `--silent` throws `ArgumentException` naming the option and its missing value
+(for example `--pull-request requires a pull request key argument`), confirming that no string option
+takes another of the tool's own options as its value.
+This scenario is tested by `Context_Create_StringFlagFollowedByFlag_ThrowsException`.
 
 **DepthFlagFollowedByOptionThrowsArgumentException**: `--depth --silent` reports
 `--depth requires a depth argument`.

@@ -85,7 +85,7 @@ sections:
             justification: |
               Branch filtering enables analysis of specific branches in version control, which is crucial
               for multi-branch development workflows. This allows teams to check quality gates for feature
-              branches, pull requests, and release branches independently.
+              and release branches independently.
             tests:
               - Program_Run_WithBranchFlag_IncludesBranchInServerRequest
 
