@@ -23,7 +23,8 @@ SonarMark tool, and answers the built-in `help` command. It contains two units:
   `WriteError` writes to stderr in red, mirrors to log, and sets the error flag. `ExitCode`
   returns 0 or 1. Implements `IDisposable` to release the log-file writer.
 - *Constraints*: `Context.Create` throws `ArgumentNullException` when `args` is null and
-  throws `ArgumentException` on invalid arguments.
+  throws `ArgumentException` on invalid arguments, including `--branch` given together with
+  `--pull-request`.
   `OpenLogFile` throws `InvalidOperationException` if the file cannot be opened. `Context`
   must be disposed to release the log-file handle.
 

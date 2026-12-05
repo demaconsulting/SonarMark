@@ -230,6 +230,7 @@ internal static class Program
         context.WriteLine("  --server <url>             SonarQube/SonarCloud server URL");
         context.WriteLine("  --project-key <key>        SonarQube/SonarCloud project key");
         context.WriteLine("  --branch <name>            Branch name to query (default: main branch)");
+        context.WriteLine("  --pull-request <key>       Pull request key to query (not with --branch)");
         context.WriteLine("  --token <token>            Personal access token for SonarQube/SonarCloud");
         context.WriteLine("  --report <file>            Export quality results to markdown file");
         context.WriteLine("  --depth <depth>            Markdown header depth for report (default: 1)");
@@ -258,6 +259,10 @@ internal static class Program
     ///         narrower type because file-system I/O can raise <see cref="System.IO.IOException"/>,
     ///         <see cref="UnauthorizedAccessException"/>, and other unrelated types; catching them all
     ///         here prevents a report-write failure from crashing the process after a successful fetch.
+    ///     </para>
+    ///     <para>
+    ///         The branch (<c>--branch</c>) or pull request (<c>--pull-request</c>) is passed to the
+    ///         client unchanged; <see cref="Context"/> has already rejected giving both.
     ///     </para>
     ///     <para>
     ///         <c>.GetAwaiter().GetResult()</c> is used to bridge the async
@@ -291,18 +296,24 @@ internal static class Program
             context.WriteLine($"Branch: {context.Branch}");
         }
 
+        if (!string.IsNullOrWhiteSpace(context.PullRequest))
+        {
+            context.WriteLine($"Pull Request: {context.PullRequest}");
+        }
+
         // Create SonarQube client using factory or default constructor
         context.WriteLine("Fetching quality results from server...");
         using var client = context.HttpClientFactory?.Invoke(context.Token) ?? new SonarQubeClient(context.Token);
 
-        // Fetch quality results from SonarQube/SonarCloud server
+        // Fetch quality results from SonarQube/SonarCloud server for the branch or pull request
         SonarQualityResult qualityResult;
         try
         {
             qualityResult = client.GetQualityResultByBranchAsync(
                 context.Server,
                 context.ProjectKey,
-                context.Branch).GetAwaiter().GetResult();
+                context.Branch,
+                pullRequest: context.PullRequest).GetAwaiter().GetResult();
 
             // Display quality gate status and issue counts
             context.WriteLine($"Quality Gate Status: {qualityResult.QualityGateStatus}");

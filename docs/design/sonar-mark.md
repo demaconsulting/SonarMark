@@ -54,7 +54,7 @@ folder of an output file before writing it.
 - *Type*: CLI
 - *Role*: Provider — the host environment (shell, CI runner) invokes this interface.
 - *Contract*: Accepts the `help` command as the first argument (see *Help Command* below), or
-  flags `--server`, `--project-key`, `--branch`, `--token`, `--report`,
+  flags `--server`, `--project-key`, `--branch`, `--pull-request`, `--token`, `--report`,
   `--depth`, `--report-depth`, `--enforce`, `--validate`, `--results`, `--silent`, `--log`,
   `--version`, and `--help`. Returns exit code 0 on success, 1 on error or quality-gate
   enforcement failure.
@@ -62,7 +62,9 @@ folder of an output file before writing it.
   must be an integer in the range 1–6. `--report-depth` is a deprecated alias for `--depth`
   and also accepts the range 1–6. When `--token` is not supplied on the command line, the
   `SONAR_TOKEN` environment variable is read as a fallback; the explicit `--token` flag always
-  takes priority over the environment variable.
+  takes priority over the environment variable. `--branch` and `--pull-request` are mutually
+  exclusive: giving both is an argument error. The `--pull-request` value is an opaque key, as
+  shown by the server.
   *Error reporting and `--silent`/`--log`*: argument errors, and a log file that cannot be
   opened, are found while the `Context` is being created, before `--silent` and `--log` take
   effect, so they are always printed to stderr and never logged. Every error found after that
@@ -88,6 +90,12 @@ folder of an output file before writing it.
 - *Contract*: Uses five endpoints: `/api/components/show`, `/api/qualitygates/project_status`,
   `/api/metrics/search`, `/api/issues/search`, and `/api/hotspots/search`. Responses are JSON.
   Authentication uses HTTP Basic Authorization with a PAT as the username and an empty password.
+  A branch is selected with the `branch` query parameter, and a pull request with the
+  `pullRequest` query parameter in its place, on `/api/qualitygates/project_status`,
+  `/api/issues/search`, and `/api/hotspots/search`; both values are URL-encoded. Pull request
+  analysis needs SonarCloud or SonarQube Server Developer Edition or higher; a pull request
+  analysis holds only new-code issues and hot-spots, and its quality gate uses only new-code
+  conditions.
 - *Constraints*: Non-2xx responses raise `InvalidOperationException`. Pagination is handled
   automatically for issues and hot-spots.
 
@@ -95,8 +103,9 @@ folder of an output file before writing it.
 
 - *Type*: File
 - *Role*: Provider — SonarMark writes this file for downstream tools.
-- *Contract*: GitHub-flavored markdown containing a project header with dashboard link,
-  quality gate status, a conditions table, an issues list, and a security hot-spots list.
+- *Contract*: GitHub-flavored markdown containing a project header with dashboard link (which carries
+  `&pullRequest=<key>` for a pull request), quality gate status, a conditions table, an issues list, and a security
+  hot-spots list.
 - *Constraints*: The `--depth` flag controls the top-level heading depth (1–6). The folder of
   the file is created when it does not exist; a folder that cannot be created, or a file that
   cannot be written, is reported through `Context.WriteError` and causes exit code 1.
@@ -130,12 +139,15 @@ When invoked for SonarQube analysis, data moves through the system in the follow
    `help`, the help command builds the card catalog, writes its answer to the console, and
    `Program.Main` returns its exit code. Any other first argument returns at once without
    building the catalog.
-2. `Context.Create` parses CLI flags and provides server, project-key, branch, and
+2. `Context.Create` parses CLI flags and provides server, project-key, branch or pull request, and
    authentication token to the rest of the system.
 3. `Program.ProcessSonarAnalysis` validates that `--server` and `--project-key` are present
    before any network activity begins.
 4. `SonarQubeClient.GetQualityResultByBranchAsync` issues async HTTP requests to five
    SonarQube/SonarCloud API endpoints and assembles the results into a `SonarQualityResult`.
+   Only the quality gate, issues, and hot-spots requests are scoped to the branch or pull
+   request; the project-name and metric-name requests are not, because that data does not
+   differ between analyses.
 5. `SonarQualityResult.ToMarkdown` renders the aggregated data as a markdown report string.
 6. `PathHelpers.CreateParentDirectory` creates the folder of the `--report` path when it is
    missing, and `File.WriteAllText` writes the rendered markdown to it.

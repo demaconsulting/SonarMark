@@ -50,6 +50,15 @@ sections:
                   - SonarQualityResult_ToMarkdown_DepthLessThan1_ThrowsArgumentOutOfRangeException
                   - SonarQualityResult_ToMarkdown_DepthGreaterThan6_ThrowsArgumentOutOfRangeException
 
+              - id: SonarMark-Report-PullRequestDashboard
+                title: When the result is for a pull request, the report's dashboard link shall open that pull request.
+                justification: |
+                  A report for a pull request describes the pull request analysis, so its dashboard
+                  link must lead the reader to that same analysis on the server rather than to the
+                  main branch, where the issues and quality gate differ.
+                tests:
+                  - SonarQualityResult_ToMarkdown_WithPullRequest_IncludesPullRequestInDashboardLink
+
               - id: SonarMark-Report-QualityCondition
                 title: >-
                   The tool shall render each quality gate condition in the generated

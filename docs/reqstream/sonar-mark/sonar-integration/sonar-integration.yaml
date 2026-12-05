@@ -21,6 +21,7 @@ sections:
               - SonarMark-Server-MetricNames
               - SonarMark-Server-AuthToken
               - SonarMark-Server-BranchQuery
+              - SonarMark-Server-PullRequestQuery
               - SonarMark-Server-ProjectName
               - SonarMark-SonarIntegration-Conditions
               - SonarMark-SonarIntegration-MetricMapping
@@ -34,6 +35,7 @@ sections:
               - SonarIntegration_FetchQualityResult_MockedOkResponse_ReturnsQualityGateStatus
               - SonarIntegration_FetchQualityResult_MockedIssueInResponse_ReturnsIssues
               - SonarIntegration_FetchQualityResult_MockedHotSpotInResponse_ReturnsHotSpots
+              - SonarIntegration_FetchQualityResult_WithPullRequest_ScopesRequestsToPullRequest
               - SonarIntegration_GetQualityResult_NullServerUrl_ThrowsArgumentNullException
               - SonarIntegration_GetQualityResult_HttpServerError_ThrowsInvalidOperationException
               - SonarIntegration_GetQualityResult_MalformedJsonBody_ThrowsJsonException

@@ -45,6 +45,20 @@
 - Check if the branch is a long-lived or short-lived branch
 - Use the exact branch name as shown in SonarQube/SonarCloud UI
 
+## Pull Request Issues
+
+**Problem**: `HTTP 404 error from server` with `--pull-request`, or
+`Error: --branch and --pull-request cannot be used together`.
+
+**Solutions**:
+
+- Ensure the pull request has been analyzed in SonarQube/SonarCloud
+- Use the pull request key exactly as shown in SonarQube/SonarCloud, usually its number
+- Pull request analysis requires SonarCloud or SonarQube Server Developer Edition or higher
+- Give either `--branch` or `--pull-request`, not both
+- Expect fewer findings than on the main branch: a pull request analysis reports only issues and
+  security hot-spots on new code, and its quality gate uses only conditions on new code
+
 ## Quality Gate Failures
 
 **Problem**: Quality gate fails unexpectedly with `--enforce`.

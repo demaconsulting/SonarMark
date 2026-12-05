@@ -46,6 +46,17 @@ internal sealed record SonarQualityResult(
     IReadOnlyList<SonarHotSpot> HotSpots)
 {
     /// <summary>
+    ///     Gets the key of the pull request the result was read for.
+    /// </summary>
+    /// <remarks>
+    ///     Null (the default) when the result is for a branch or the main branch. When non-null and not empty
+    ///     or whitespace, the report's dashboard link opens that pull request rather than the main branch; an
+    ///     empty or whitespace value is treated like null. Kept out of the positional parameters because it is
+    ///     optional and only affects the dashboard link.
+    /// </remarks>
+    public string? PullRequest { get; init; }
+
+    /// <summary>
     ///     Converts the quality result to markdown format
     /// </summary>
     /// <param name="depth">The heading depth level (1-6) for the report title</param>
@@ -79,6 +90,10 @@ internal sealed record SonarQualityResult(
     ///     constant elements every report must open with to orient the reader and provide a direct link to
     ///     the live project dashboard.
     /// </summary>
+    /// <remarks>
+    ///     When <see cref="PullRequest"/> is non-null and not empty or whitespace, the dashboard link carries the
+    ///     URL-encoded pull request key so it opens the pull request analysis the report describes.
+    /// </remarks>
     /// <param name="sb">String builder to append to</param>
     /// <param name="heading">Heading prefix (e.g., "#" or "##")</param>
     private void AppendHeader(System.Text.StringBuilder sb, string heading)
@@ -87,8 +102,13 @@ internal sealed record SonarQualityResult(
         sb.AppendLine($"{heading} {ProjectName} Sonar Analysis");
         sb.AppendLine();
 
-        // Add dashboard link
+        // Add dashboard link, pointing at the pull request when the result is for one (a blank key is ignored)
         var dashboardUrl = $"{ServerUrl.TrimEnd('/')}/dashboard?id={Uri.EscapeDataString(ProjectKey)}";
+        if (!string.IsNullOrWhiteSpace(PullRequest))
+        {
+            dashboardUrl += $"&pullRequest={Uri.EscapeDataString(PullRequest)}";
+        }
+
         sb.AppendLine($"**Dashboard:** <{dashboardUrl}>");
         sb.AppendLine();
 

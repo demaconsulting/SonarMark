@@ -76,5 +76,19 @@ sections:
                   the requested branch rather than the default branch, which is essential for
                   pull-request and feature-branch quality gate workflows.
                 tests:
-                  - Program_Run_WithBranchFlag_IncludesBranchInServerRequest
                   - SonarQubeClient_GetQualityResultByBranchAsync_WithBranch_IncludesBranchInAllRequests
+
+              - id: SonarMark-Server-PullRequestQuery
+                title: >-
+                  When a pull request is specified, the HTTP client shall include it as a pullRequest
+                  query parameter, in place of a branch parameter, on the quality gate, issues, and
+                  hot-spots requests.
+                justification: |
+                  SonarQube and SonarCloud expose pull request analysis data through a pullRequest
+                  query parameter on the quality gate, issues, and hot-spots endpoints. Sending it
+                  there, and no branch parameter, ensures that the results reflect the requested pull
+                  request rather than the main branch. The key is URL-encoded because the server
+                  treats it as an opaque string.
+                tests:
+                  - SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests
+                  - SonarQubeClient_GetQualityResultByBranchAsync_PullRequestWithReservedCharacter_UrlEncodesPullRequest

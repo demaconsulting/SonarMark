@@ -176,6 +176,69 @@ public class SonarIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a pull request key scopes the quality gate, issues, and hot-spots requests to the pull
+    ///     request in place of a branch, and that the assembled result identifies the pull request.
+    /// </summary>
+    [Fact]
+    public async Task SonarIntegration_FetchQualityResult_WithPullRequest_ScopesRequestsToPullRequest()
+    {
+        // Arrange - build mock handler serving an empty quality result
+        var handler = new MockHttpMessageHandler();
+
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"test-project","name":"Test Project"}}
+            """));
+
+        // Quality gate status — reporting OK
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+
+        // Metrics search response
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[]}
+            """));
+
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch the quality result of pull request 42 through the subsystem
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "test-project",
+            pullRequest: "42",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - each quality gate, issues, and hot-spots request carries exactly pullRequest=42
+        string[] scopedEndpoints = ["/api/qualitygates/project_status", "/api/issues/search", "/api/hotspots/search"];
+        foreach (var endpoint in scopedEndpoints)
+        {
+            var request = Assert.Single(
+                handler.CapturedRequests,
+                r => r != null && r.AbsolutePath.Contains(endpoint, StringComparison.Ordinal));
+            Assert.Equal("42", System.Web.HttpUtility.ParseQueryString(request!.Query)["pullRequest"]);
+        }
+
+        // Assert - no request reads a branch, and the result identifies the pull request
+        Assert.DoesNotContain(
+            handler.CapturedRequests,
+            r => r != null && r.Query.Contains("branch=", StringComparison.Ordinal));
+        Assert.Equal("42", result.PullRequest);
+        Assert.Equal("OK", result.QualityGateStatus);
+    }
+
+    /// <summary>
     ///     Test that a null server URL causes ArgumentNullException before any HTTP call.
     /// </summary>
     [Fact]

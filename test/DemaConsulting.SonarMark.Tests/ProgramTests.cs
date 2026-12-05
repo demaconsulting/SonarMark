@@ -79,6 +79,7 @@ public class ProgramTests
             Assert.Contains("SonarMark version", outputText);
             Assert.Contains("Usage: sonarmark", outputText);
             Assert.Contains("Options:", outputText);
+            Assert.Contains("--pull-request <key>", outputText);
             Assert.Contains($"{HelpCommand.ToolName} help [topic]", outputText);
             Assert.EndsWith(HelpCommand.Default.Footer, outputText.TrimEnd());
             Assert.Equal(0, context.ExitCode);
@@ -430,6 +431,64 @@ public class ProgramTests
             capturingHandler.CapturedRequests.Any(
                 r => r.Uri != null && r.Uri.Contains("branch=feature-test", StringComparison.Ordinal)),
             "Expected at least one request URI to include the branch query parameter");
+    }
+
+    /// <summary>
+    ///     Test that Run method with a pull request flag reports the pull request and scopes the
+    ///     quality gate, issues, and hot-spots requests to it.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithPullRequestFlag_IncludesPullRequestInServerRequest()
+    {
+        // Arrange - create a capturing mock handler so we can inspect outgoing request URIs,
+        // and capture console output so the reported pull request line can be checked
+        var capturingHandler = new CapturingMockHandler();
+        var mockFactory = (string? _) =>
+            new SonarQubeClient(new HttpClient(capturingHandler), false);
+        var originalOut = Console.Out;
+        using var output = new StringWriter();
+        Console.SetOut(output);
+
+        try
+        {
+            using var context = Context.Create(
+                [
+                    "--server", "https://mock.sonarqube.example",
+                    "--project-key", "test-project",
+                    "--pull-request", "42"
+                ],
+                mockFactory);
+
+            // Act - run the program with a pull request flag
+            Program.Run(context);
+
+            // Assert - the run succeeds and reports the pull request it reads
+            Assert.Equal(0, context.ExitCode);
+            Assert.Contains("Pull Request: 42", output.ToString());
+
+            // Assert - each quality gate, issues, and hot-spots request carries exactly pullRequest=42,
+            // and no request reads a branch, proving that --pull-request is forwarded in place of a branch
+            string[] scopedEndpoints =
+                ["/api/qualitygates/project_status", "/api/issues/search", "/api/hotspots/search"];
+            foreach (var endpoint in scopedEndpoints)
+            {
+                var requests = capturingHandler.CapturedRequests
+                    .Where(r => r.Uri != null && r.Uri.Contains(endpoint, StringComparison.Ordinal))
+                    .ToList();
+                Assert.NotEmpty(requests);
+                Assert.All(requests, r => Assert.Equal(
+                    "42",
+                    System.Web.HttpUtility.ParseQueryString(new Uri(r.Uri!).Query)["pullRequest"]));
+            }
+
+            Assert.DoesNotContain(
+                capturingHandler.CapturedRequests,
+                r => r.Uri != null && r.Uri.Contains("branch=", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
     }
 
     /// <summary>

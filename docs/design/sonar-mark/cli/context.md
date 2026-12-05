@@ -45,6 +45,11 @@ when not provided.
 **Branch**: `string?` — branch name from `--branch`; `null` when not provided, in which case
 the server uses its default branch.
 
+**PullRequest**: `string?` — pull request key from `--pull-request`, an opaque string as shown
+by the server; `null` when not provided, and never empty or whitespace-only when provided.
+Invariant: `Branch` and `PullRequest` are never both non-null, because
+`ArgumentParser.ParseArguments` rejects that combination.
+
 **ResultsFile**: `string?` — path supplied with `--results` (or legacy `--result`); `null`
 when not provided; used by `Validation.WriteResultsFile`.
 
@@ -122,10 +127,15 @@ the log file, and sets `_hasErrors`.
 that `Context.Create` remains a thin factory method.
 
 - **ParseArguments(string[] args)**: Iterates over `args` and calls `ParseArgument` for each
-  token; throws `ArgumentException` for unrecognized flags or missing values.
+  token; throws `ArgumentException` for unrecognized flags or missing values. After the loop,
+  throws `ArgumentException` with the message `--branch and --pull-request cannot be used
+  together` when both were given, so the order of the two options does not matter.
 - **ParseArgument(string arg, string[] args, int index)**: Dispatches on `arg` via `switch`;
   calls `GetRequiredStringArgument` or `GetRequiredIntArgument` for flags that take a value;
-  returns the updated index.
+  returns the updated index. For `--pull-request` it also throws `ArgumentException` with the
+  message `--pull-request requires a non-empty pull request key` when the key is empty or
+  whitespace-only, because a blank key would otherwise be ignored and the default branch
+  reported silently. `--branch` values are not checked this way.
 - **GetRequiredStringArgument(...)**: Validates that a following token exists and is not one of
   the tool's own options (`KnownFlags`), and returns it; throws `ArgumentException` otherwise.
   Other values that start with `-` are accepted.
@@ -139,7 +149,8 @@ is the intended text only, with no `(Parameter 'args')` suffix.
 #### Error Handling
 
 `ArgumentParser.ParseArguments` throws `ArgumentException` for unrecognized flags, missing
-required argument values, and out-of-range depth values (not 1–6). These propagate to
+required argument values, out-of-range depth values (not 1–6), an empty or whitespace-only
+`--pull-request` key, and `--branch` given together with `--pull-request`. These propagate to
 `Program.Main`, which catches and reports them. `OpenLogFile` wraps any failure to create the
 folder or open the file in an `InvalidOperationException` with context, which also propagates to
 `Main`.

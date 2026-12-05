@@ -36,7 +36,8 @@ correctly.
 This scenario is tested by `Program_Run_WithVersionFlag_OutputsVersionString`.
 
 **HelpFlagOutputsBannerAndHelpText**: When run with `--help`, `Program.Run` writes the application banner
-and the full usage/options help text, including the `sonarmark help [topic]` usage line, to standard
+and the full usage/options help text, including the `sonarmark help [topic]` usage line and the
+`--pull-request <key>` option, to standard
 output, and the output ends with the pointer to the help command, confirming that the help dispatch path
 produces the expected content.
 This scenario is tested by `Program_Run_WithHelpFlag_OutputsBannerAndHelpText`.
@@ -93,6 +94,13 @@ This scenario is tested by `Program_Run_WithToken_AddsAuthorizationHeaderToServe
 appended to the SonarQube API URL, confirming that branch filtering is passed through to
 `GetQualityResultByBranchAsync`.
 This scenario is tested by `Program_Run_WithBranchFlag_IncludesBranchInServerRequest`.
+
+**PullRequestFlagIncludesPullRequestInServerRequest**: When `--pull-request 42` is provided, the run
+prints `Pull Request: 42` and exits with code 0, each quality gate, issues, and hot-spots request
+carries the query parameter `pullRequest` with exactly the value `42`, and no request carries a
+`branch` parameter, confirming that the pull request is passed through to
+`GetQualityResultByBranchAsync`.
+This scenario is tested by `Program_Run_WithPullRequestFlag_IncludesPullRequestInServerRequest`.
 
 **ReportFileInMissingFolderWritesReport**: `Program.Run` with `--report` below a folder that does not exist
 creates the folder and the report, and the exit code stays 0.

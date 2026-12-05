@@ -20,6 +20,9 @@ N/A - standard test environment.
 - Issue and hot-spot pagination accumulates results across all pages into a single list.
 - A provided token produces a Base64-encoded Basic Authorization header; no token produces no
   Authorization header.
+- A pull request is sent, URL-encoded, as the `pullRequest` query parameter in place of `branch` on
+  the quality gate, issues, and hot-spots requests only; giving both a branch and a pull request
+  throws `ArgumentException`.
 
 #### Test Scenarios
 
@@ -89,12 +92,32 @@ throws `ArgumentException`, confirming that empty project keys are rejected befo
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_WhitespaceProjectKey_ThrowsArgumentException`.
 
-**WithBranchIncludesBranchInAllRequests**: When `GetQualityResultByBranchAsync` is called with a
-non-null branch name, the branch-scoped endpoints (quality gate, issues, and hot-spots) include the
-`branch` query parameter. The component show and metrics search endpoints are branch-agnostic and do
-not receive the parameter.
+**WithBranchIncludesBranchInAllRequests**: When `GetQualityResultByBranchAsync` is called with the
+branch `feature-branch`, the parsed `branch` query parameter of each branch-scoped request (quality
+gate, issues, and hot-spots) is exactly `feature-branch`. The component show and metrics search
+requests are branch-agnostic and carry no `branch` parameter.
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_WithBranch_IncludesBranchInAllRequests`.
+
+**WithPullRequestIncludesPullRequestInAllRequests**: When `GetQualityResultByBranchAsync` is called
+with the pull request key `42`, the parsed `pullRequest` query parameter of each quality gate,
+issues, and hot-spots request is exactly `42` (so a key such as `420` would not pass), no request
+includes a `branch` parameter, and the returned result's `PullRequest` is the key. The component
+show and metrics search requests carry no `pullRequest` parameter.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests`.
+
+**PullRequestWithReservedCharacterUrlEncodesPullRequest**: When `GetQualityResultByBranchAsync` is
+called with the pull request key `pr/42`, each quality gate, issues, and hot-spots request carries
+`pullRequest=pr%2F42`, confirming that the key is URL-encoded as an opaque string.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_PullRequestWithReservedCharacter_UrlEncodesPullRequest`.
+
+**BranchAndPullRequestThrowsArgumentException**: When `GetQualityResultByBranchAsync` is called with
+both a branch and a pull request, it throws `ArgumentException` and sends no request, confirming the
+defensive check on the method contract.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_BranchAndPullRequest_ThrowsArgumentException`.
 
 **WithConditionsReturnsConditionsInResult**: When the quality gate API response contains a condition
 entry, `GetQualityResultByBranchAsync` returns a `SonarQualityResult` whose `Conditions` list has

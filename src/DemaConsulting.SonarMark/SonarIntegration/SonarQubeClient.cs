@@ -31,7 +31,8 @@ namespace DemaConsulting.SonarMark.SonarIntegration;
 /// <remarks>
 ///     This client's primary responsibility is to retrieve analysis quality results
 ///     including quality gate status and conditions. It handles waiting for tasks
-///     to complete and fetching associated quality data.
+///     to complete and fetching associated quality data. The results are read for the
+///     main branch, a named branch, or a pull request.
 ///     <para>
 ///         Thread safety: concurrent calls to <see cref="GetQualityResultByBranchAsync"/>
 ///         on the same instance are permitted. <see cref="System.Net.Http.HttpClient"/>
@@ -73,45 +74,76 @@ internal sealed class SonarQubeClient : IDisposable
     }
 
     /// <summary>
-    ///     Gets the quality analysis results from SonarQube/SonarCloud using project key and branch
+    ///     Gets the quality analysis results from SonarQube/SonarCloud using project key and branch or pull request
     /// </summary>
+    /// <remarks>
+    ///     The branch or pull request scopes the quality gate, issue, and hot-spot requests; the project name
+    ///     and metric names do not vary by analysis and are read without it. A pull request analysis holds
+    ///     only new-code issues and hot-spots, and its quality gate uses only new-code conditions.
+    ///     Performs several HTTP GET requests to <paramref name="serverUrl"/>.
+    /// </remarks>
     /// <param name="serverUrl">Server URL</param>
     /// <param name="projectKey">Project key</param>
-    /// <param name="branch">Branch name (optional)</param>
+    /// <param name="branch">
+    ///     Branch name (optional); null or whitespace reads the main branch unless
+    ///     <paramref name="pullRequest"/> is given.
+    /// </param>
+    /// <param name="pullRequest">
+    ///     Pull request key (optional), an opaque string as shown by the server; null or whitespace reads no
+    ///     pull request. Cannot be combined with <paramref name="branch"/>.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Quality analysis results including quality gate status, conditions, issues, and hot-spots</returns>
+    /// <returns>
+    ///     Quality analysis results including quality gate status, conditions, issues, and hot-spots; the
+    ///     result's <see cref="SonarQualityResult.PullRequest"/> is the pull request key, or null when none was given.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="serverUrl"/> or <paramref name="projectKey"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="serverUrl"/> or <paramref name="projectKey"/> is empty or whitespace.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="serverUrl"/> or <paramref name="projectKey"/> is empty or whitespace, or
+    ///     when both <paramref name="branch"/> and <paramref name="pullRequest"/> are given.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when request fails</exception>
     /// <exception cref="JsonException">Thrown when a response body contains malformed JSON.</exception>
     public async Task<SonarQualityResult> GetQualityResultByBranchAsync(
         string serverUrl,
         string projectKey,
         string? branch = null,
+        string? pullRequest = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(serverUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(projectKey);
 
+        // A branch and a pull request are separate analyses; reading both at once has no meaning
+        if (!string.IsNullOrWhiteSpace(branch) && !string.IsNullOrWhiteSpace(pullRequest))
+        {
+            throw new ArgumentException("A branch and a pull request cannot be used together.", nameof(pullRequest));
+        }
+
+        // Normalize an empty pull request key to "no pull request"
+        var pullRequestKey = string.IsNullOrWhiteSpace(pullRequest) ? null : pullRequest;
+
         // Fetch the project name
         var projectName = await GetProjectNameByKeyAsync(serverUrl, projectKey, cancellationToken)
             .ConfigureAwait(false);
 
-        // Fetch the quality gate status for the branch
+        // Fetch the quality gate status for the branch or pull request
         var (qualityGateStatus, conditions) = await GetQualityGateStatusByBranchAsync(
             serverUrl,
             projectKey,
             branch,
+            pullRequestKey,
             cancellationToken).ConfigureAwait(false);
 
         // Fetch metric names to provide friendly names in the report
         var metricNames = await GetMetricNamesByServerAsync(serverUrl, cancellationToken).ConfigureAwait(false);
 
         // Fetch issues
-        var issues = await GetIssuesAsync(serverUrl, projectKey, branch, cancellationToken).ConfigureAwait(false);
+        var issues = await GetIssuesAsync(serverUrl, projectKey, branch, pullRequestKey, cancellationToken)
+            .ConfigureAwait(false);
 
         // Fetch hot-spots
-        var hotSpots = await GetHotSpotsAsync(serverUrl, projectKey, branch, cancellationToken)
+        var hotSpots = await GetHotSpotsAsync(serverUrl, projectKey, branch, pullRequestKey, cancellationToken)
             .ConfigureAwait(false);
 
         return new SonarQualityResult(
@@ -122,7 +154,40 @@ internal sealed class SonarQubeClient : IDisposable
             conditions,
             metricNames,
             issues,
-            hotSpots);
+            hotSpots)
+        {
+            PullRequest = pullRequestKey
+        };
+    }
+
+    /// <summary>
+    ///     Appends the analysis scope (pull request or branch) query parameter to an API URL
+    /// </summary>
+    /// <remarks>
+    ///     Shared by every project-scoped request so they all read the same analysis. A pull request takes
+    ///     the <c>pullRequest</c> parameter in place of <c>branch</c>; the value is URL-encoded because keys
+    ///     and branch names are opaque strings that may contain reserved characters. Pure function.
+    /// </remarks>
+    /// <param name="url">API URL that already contains at least one query parameter</param>
+    /// <param name="branch">Branch name; null or whitespace adds no branch parameter</param>
+    /// <param name="pullRequest">Pull request key; null or whitespace adds no pull request parameter</param>
+    /// <returns>
+    ///     <paramref name="url"/> with <c>&amp;pullRequest=</c> when a pull request is given, else with
+    ///     <c>&amp;branch=</c> when a branch is given, else unchanged
+    /// </returns>
+    private static string AppendAnalysisScope(string url, string? branch, string? pullRequest)
+    {
+        if (!string.IsNullOrWhiteSpace(pullRequest))
+        {
+            return $"{url}&pullRequest={Uri.EscapeDataString(pullRequest)}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(branch))
+        {
+            return $"{url}&branch={Uri.EscapeDataString(branch)}";
+        }
+
+        return url;
     }
 
     /// <summary>
@@ -173,11 +238,12 @@ internal sealed class SonarQubeClient : IDisposable
     }
 
     /// <summary>
-    ///     Gets the quality gate status for a branch
+    ///     Gets the quality gate status for a branch or pull request
     /// </summary>
     /// <param name="serverUrl">Server URL</param>
     /// <param name="projectKey">Project key</param>
     /// <param name="branch">Branch name (optional)</param>
+    /// <param name="pullRequest">Pull request key (optional); takes the place of the branch when given</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Quality gate status and conditions</returns>
     /// <exception cref="InvalidOperationException">Thrown when response is invalid</exception>
@@ -187,14 +253,14 @@ internal sealed class SonarQubeClient : IDisposable
             string serverUrl,
             string projectKey,
             string? branch,
+            string? pullRequest,
             CancellationToken cancellationToken)
     {
-        // Build API URL with project key and optional branch parameter
-        var url = $"{serverUrl.TrimEnd('/')}/api/qualitygates/project_status?projectKey={Uri.EscapeDataString(projectKey)}";
-        if (!string.IsNullOrWhiteSpace(branch))
-        {
-            url += $"&branch={Uri.EscapeDataString(branch)}";
-        }
+        // Build API URL with project key and optional branch or pull request parameter
+        var url = AppendAnalysisScope(
+            $"{serverUrl.TrimEnd('/')}/api/qualitygates/project_status?projectKey={Uri.EscapeDataString(projectKey)}",
+            branch,
+            pullRequest);
 
         // Fetch quality gate status from server
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
@@ -269,6 +335,7 @@ internal sealed class SonarQubeClient : IDisposable
     /// <param name="serverUrl">Server URL</param>
     /// <param name="projectKey">Project key</param>
     /// <param name="branch">Branch name (optional)</param>
+    /// <param name="pullRequest">Pull request key (optional); takes the place of the branch when given</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>List of all issues accumulated across all pages</returns>
     /// <exception cref="InvalidOperationException">Thrown when response is invalid or an HTTP error occurs</exception>
@@ -281,15 +348,14 @@ internal sealed class SonarQubeClient : IDisposable
         string serverUrl,
         string projectKey,
         string? branch,
+        string? pullRequest,
         CancellationToken cancellationToken)
     {
-        // Build base API URL with project key and issue statuses filter
-        var baseUrl =
-            $"{serverUrl.TrimEnd('/')}/api/issues/search?componentKeys={Uri.EscapeDataString(projectKey)}&issueStatuses=OPEN,CONFIRMED&ps=100";
-        if (!string.IsNullOrWhiteSpace(branch))
-        {
-            baseUrl += $"&branch={Uri.EscapeDataString(branch)}";
-        }
+        // Build base API URL with project key, issue statuses filter, and optional branch or pull request
+        var baseUrl = AppendAnalysisScope(
+            $"{serverUrl.TrimEnd('/')}/api/issues/search?componentKeys={Uri.EscapeDataString(projectKey)}&issueStatuses=OPEN,CONFIRMED&ps=100",
+            branch,
+            pullRequest);
 
         // Delegate to the shared pagination helper, accumulating all issue pages
         return await FetchPaginatedAsync(baseUrl, "issues", ParseIssues, cancellationToken)
@@ -337,6 +403,7 @@ internal sealed class SonarQubeClient : IDisposable
     /// <param name="serverUrl">Server URL</param>
     /// <param name="projectKey">Project key</param>
     /// <param name="branch">Branch name (optional)</param>
+    /// <param name="pullRequest">Pull request key (optional); takes the place of the branch when given</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>List of all hot-spots accumulated across all pages</returns>
     /// <exception cref="InvalidOperationException">Thrown when response is invalid or an HTTP error occurs</exception>
@@ -349,14 +416,14 @@ internal sealed class SonarQubeClient : IDisposable
         string serverUrl,
         string projectKey,
         string? branch,
+        string? pullRequest,
         CancellationToken cancellationToken)
     {
-        // Build base API URL with project key and page size
-        var baseUrl = $"{serverUrl.TrimEnd('/')}/api/hotspots/search?projectKey={Uri.EscapeDataString(projectKey)}&ps=100";
-        if (!string.IsNullOrWhiteSpace(branch))
-        {
-            baseUrl += $"&branch={Uri.EscapeDataString(branch)}";
-        }
+        // Build base API URL with project key, page size, and optional branch or pull request
+        var baseUrl = AppendAnalysisScope(
+            $"{serverUrl.TrimEnd('/')}/api/hotspots/search?projectKey={Uri.EscapeDataString(projectKey)}&ps=100",
+            branch,
+            pullRequest);
 
         // Delegate to the shared pagination helper, accumulating all hot-spot pages
         return await FetchPaginatedAsync(baseUrl, "hotspots", ParseHotSpots, cancellationToken)

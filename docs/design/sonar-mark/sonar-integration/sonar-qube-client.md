@@ -6,8 +6,8 @@
 
 `SonarQubeClient` is the HTTP client responsible for communicating with the
 SonarQube/SonarCloud REST API. It fetches quality gate status, conditions, metric names,
-issues, and security hot-spots for a given project and branch, and assembles them into a
-`SonarQualityResult` instance.
+issues, and security hot-spots for a given project and its main branch, a named branch, or a
+pull request, and assembles them into a `SonarQualityResult` instance.
 
 #### Data Model
 
@@ -27,11 +27,17 @@ while any async operation is outstanding.
 
 - *Parameters*: `string serverUrl` — base URL of the SonarQube/SonarCloud server;
   `string projectKey` — the project's key identifier; `string? branch` — optional branch
-  name; `CancellationToken cancellationToken` — optional cancellation.
+  name; `string? pullRequest` — optional pull request key, an opaque string as shown by the
+  server; `CancellationToken cancellationToken` — optional cancellation. A null or whitespace
+  `branch` or `pullRequest` counts as not given.
 - *Returns*: `Task<SonarQualityResult>` — assembled quality result.
 - *Preconditions*: `serverUrl` and `projectKey` must not be null or whitespace; throws
-  `ArgumentNullException` for null, `ArgumentException` for empty or whitespace.
-- *Postconditions*: Returns a fully populated `SonarQualityResult` on success.
+  `ArgumentNullException` for null, `ArgumentException` for empty or whitespace. `branch` and
+  `pullRequest` must not both be given; throws `ArgumentException` before any request
+  otherwise.
+- *Postconditions*: Returns a fully populated `SonarQualityResult` on success; its
+  `PullRequest` is set (through the object initializer) to the pull request key, or `null`
+  when none was given.
 
 Calls `GetProjectNameByKeyAsync`, `GetQualityGateStatusByBranchAsync`,
 `GetMetricNamesByServerAsync`, `GetIssuesAsync`, and `GetHotSpotsAsync` in sequence.
@@ -50,15 +56,15 @@ non-2xx response or when the `component.name` property is absent in the JSON.
 **GetQualityGateStatusByBranchAsync**: Fetches the quality gate status and conditions.
 
 - *Parameters*: `string serverUrl`, `string projectKey`, `string? branch`,
-  `CancellationToken`.
+  `string? pullRequest`, `CancellationToken`.
 - *Returns*: `Task<(string QualityGateStatus, List<SonarQualityCondition> Conditions)>`.
 - *Preconditions*: None.
 - *Postconditions*: Returns gate status string (e.g., `OK`, `WARN`, `ERROR`) and conditions
   list; defaults status to `NONE` when the `status` JSON element is present but has a null
   value; throws `InvalidOperationException` when the `status` property is absent.
 
-Calls `/api/qualitygates/project_status?projectKey={projectKey}` with an optional
-`&branch={branch}` parameter.
+Calls `/api/qualitygates/project_status?projectKey={projectKey}` with the analysis scope
+appended by `AppendAnalysisScope`.
 
 **GetMetricNamesByServerAsync**: Fetches the metric name dictionary.
 
@@ -71,24 +77,40 @@ Calls `/api/metrics/search`.
 
 **GetIssuesAsync**: Fetches all open and confirmed issues for the project using pagination.
 
-- *Parameters*: `string serverUrl`, `string projectKey`, `string? branch`, `CancellationToken`.
+- *Parameters*: `string serverUrl`, `string projectKey`, `string? branch`, `string? pullRequest`,
+  `CancellationToken`.
 - *Returns*: `Task<List<SonarIssue>>` — all issues accumulated across all pages.
 - *Preconditions*: None.
 - *Postconditions*: Returns all matching issues; the list may be empty when no issues are present.
 
-Calls `/api/issues/search?componentKeys={projectKey}&issueStatuses=OPEN,CONFIRMED&ps=100` with an
-optional `&branch={branch}` parameter. Delegates to `FetchPaginatedAsync` for pagination.
+Calls `/api/issues/search?componentKeys={projectKey}&issueStatuses=OPEN,CONFIRMED&ps=100` with the
+analysis scope appended by `AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` for pagination.
 
 **GetHotSpotsAsync**: Fetches all security hot-spots for the project using pagination.
 
-- *Parameters*: `string serverUrl`, `string projectKey`, `string? branch`, `CancellationToken`.
+- *Parameters*: `string serverUrl`, `string projectKey`, `string? branch`, `string? pullRequest`,
+  `CancellationToken`.
 - *Returns*: `Task<List<SonarHotSpot>>` — all hot-spots accumulated across all pages.
 - *Preconditions*: None.
 - *Postconditions*: Returns all matching hot-spots; the list may be empty when no hot-spots are
   present.
 
-Calls `/api/hotspots/search?projectKey={projectKey}&ps=100` with an optional
-`&branch={branch}` parameter. Delegates to `FetchPaginatedAsync` for pagination.
+Calls `/api/hotspots/search?projectKey={projectKey}&ps=100` with the analysis scope appended by
+`AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` for pagination.
+
+**AppendAnalysisScope**: Private static helper that selects the analysis that the quality gate,
+issues, and hot-spots requests read, so all three always read the same analysis.
+
+- *Parameters*: `string url` — API URL that already has a query string; `string? branch`;
+  `string? pullRequest`.
+- *Returns*: `string` — `url` followed by `&pullRequest={pullRequest}` when a pull request is
+  given, else by `&branch={branch}` when a branch is given, else `url` unchanged. Values are
+  URL-encoded with `Uri.EscapeDataString`.
+- *Preconditions*: None.
+- *Postconditions*: At most one of the two parameters is appended.
+
+`/api/components/show` and `/api/metrics/search` are not scoped: the project name does not vary
+by branch or pull request, and metric names are defined for the whole server.
 
 **CreateHttpClient**: Factory method that creates and configures the underlying `HttpClient`.
 
@@ -119,7 +141,11 @@ and `paging.total` from each response to determine whether more pages remain. St
 Non-2xx HTTP responses raise `InvalidOperationException` with the HTTP status code and reason
 phrase in the message. Missing required JSON properties raise `InvalidOperationException` with
 a descriptive message. `JsonDocument.Parse` errors raise `JsonException`, which propagates to
-the caller uncaught. All exceptions propagate to `Program.ProcessSonarAnalysis`, which catches
+the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null, empty, or
+whitespace server URL or project key) and a branch given together with a pull request raise
+`ArgumentException` (or `ArgumentNullException`); these are contract violations that the
+`Context` argument validation and `Program.ProcessSonarAnalysis` prevent before the client is
+called. All exceptions propagate to `Program.ProcessSonarAnalysis`, which catches
 `InvalidOperationException` and reports it via `context.WriteError`.
 
 #### Dependencies
