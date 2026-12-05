@@ -20,6 +20,8 @@ N/A - standard test environment.
 - Issue and hot-spot pagination accumulates results across all pages into a single list.
 - A provided token produces a Base64-encoded Basic Authorization header; no token produces no
   Authorization header.
+- A pull request is sent as the `pullRequest` query parameter in place of `branch`; giving both a
+  branch and a pull request throws `ArgumentException`.
 
 #### Test Scenarios
 
@@ -95,6 +97,19 @@ non-null branch name, the branch-scoped endpoints (quality gate, issues, and hot
 not receive the parameter.
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_WithBranch_IncludesBranchInAllRequests`.
+
+**WithPullRequestIncludesPullRequestInAllRequests**: When `GetQualityResultByBranchAsync` is called
+with a pull request key, the quality gate, issues, and hot-spots endpoints include the `pullRequest`
+query parameter, no request includes a `branch` parameter, and the returned result's `PullRequest`
+is the key. The component show and metrics search endpoints do not receive the parameter.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests`.
+
+**BranchAndPullRequestThrowsArgumentException**: When `GetQualityResultByBranchAsync` is called with
+both a branch and a pull request, it throws `ArgumentException` and sends no request, confirming the
+defensive check on the method contract.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_BranchAndPullRequest_ThrowsArgumentException`.
 
 **WithConditionsReturnsConditionsInResult**: When the quality gate API response contains a condition
 entry, `GetQualityResultByBranchAsync` returns a `SonarQualityResult` whose `Conditions` list has

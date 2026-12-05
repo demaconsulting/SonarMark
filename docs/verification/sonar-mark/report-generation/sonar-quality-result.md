@@ -24,12 +24,18 @@ N/A - standard test environment.
 - Issues are rendered in compiler-style format with blank lines between items.
 - Hot-spots are rendered in compiler-style format with blank lines between items.
 - Singular/plural count text is correct for exactly one issue or one hot-spot.
+- The dashboard link of a pull request result carries the URL-encoded `pullRequest` parameter.
 
 #### Test Scenarios
 
 **Depth1ProducesCorrectOutput**: `ToMarkdown(1)` produces a markdown report with a level-1 heading and
 all mandatory sections, confirming that the default depth renders correctly.
 This scenario is tested by `SonarQualityResult_ToMarkdown_Depth1_ProducesCorrectOutput`.
+
+**WithPullRequestIncludesPullRequestInDashboardLink**: When `PullRequest` is `pr/42`, the dashboard
+link is `https://sonarcloud.io/dashboard?id=test_project&pullRequest=pr%2F42`, confirming that the
+link opens the pull request and that the key is URL-encoded.
+This scenario is tested by `SonarQualityResult_ToMarkdown_WithPullRequest_IncludesPullRequestInDashboardLink`.
 
 **Depth3UsesCorrectHeadingLevels**: `ToMarkdown(3)` produces headings at level 3 and its sub-sections
 at level 4, confirming that configurable depth shifts all headings consistently.

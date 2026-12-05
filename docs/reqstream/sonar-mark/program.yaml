@@ -89,6 +89,15 @@ sections:
             tests:
               - Program_Run_WithBranchFlag_IncludesBranchInServerRequest
 
+          - id: SonarMark-Program-PullRequest
+            title: The tool shall support reading the analysis of a pull request.
+            justification: |
+              Pull request analyses are reported separately from branches by the server. Reading the
+              analysis of the pull request under review lets a pull request pipeline report and
+              enforce the quality gate of that pull request.
+            tests:
+              - Program_Run_WithPullRequestFlag_IncludesPullRequestInServerRequest
+
           - id: SonarMark-Program-Markdown
             title: The tool shall generate markdown reports.
             justification: |

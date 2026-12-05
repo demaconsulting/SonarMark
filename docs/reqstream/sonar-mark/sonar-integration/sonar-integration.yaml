@@ -21,6 +21,7 @@ sections:
               - SonarMark-Server-MetricNames
               - SonarMark-Server-AuthToken
               - SonarMark-Server-BranchQuery
+              - SonarMark-Server-PullRequestQuery
               - SonarMark-Server-ProjectName
               - SonarMark-SonarIntegration-Conditions
               - SonarMark-SonarIntegration-MetricMapping

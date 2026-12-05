@@ -107,6 +107,7 @@ Options:
   --server <url>             SonarQube/SonarCloud server URL
   --project-key <key>        SonarQube/SonarCloud project key
   --branch <name>            Branch name to query (default: main branch)
+  --pull-request <key>       Pull request key to query (not with --branch)
   --token <token>            Personal access token for SonarQube/SonarCloud
   --report <file>            Export quality results to markdown file
   --depth <depth>            Markdown header depth for report (default: 1)
@@ -135,6 +136,20 @@ sonarmark --server https://sonarcloud.io \
   --token $SONAR_TOKEN \
   --report quality-report.md
 ```
+
+**Generate a report for a pull request:**
+
+```bash
+sonarmark --server https://sonarcloud.io \
+  --project-key my-org_my-project \
+  --pull-request 42 \
+  --token $SONAR_TOKEN \
+  --report pr-quality-report.md
+```
+
+`--pull-request` cannot be combined with `--branch`. A pull request report lists only issues and security hot-spots
+on new code, and its quality gate uses only conditions on new code. Pull request analysis requires SonarCloud or
+SonarQube Server Developer Edition or higher.
 
 **Enforce quality gate in CI/CD:**
 

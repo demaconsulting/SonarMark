@@ -20,6 +20,7 @@ sections:
               - SonarMark-Report-HotSpots
               - SonarMark-Report-QualityCondition
               - SonarMark-Report-DepthValidation
+              - SonarMark-Report-PullRequestDashboard
             tests:
               - ReportGeneration_QualityGateReport_IncludesStatusAndConditions
               - ReportGeneration_IssuesReport_CategorizesByTypeAndSeverity

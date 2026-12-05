@@ -6,7 +6,7 @@
 
 The SonarIntegration subsystem is responsible for communicating with SonarQube/SonarCloud
 servers via their REST API. It fetches quality gate status, issues, and security hot-spots
-for a given project and branch, and assembles the results into a `SonarQualityResult`
+for a given project and branch or pull request, and assembles the results into a `SonarQualityResult`
 instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client),
 `SonarHotSpot` (an immutable data record for a single security hot-spot), and `SonarIssue`
 (an immutable data record for a single code quality issue).
@@ -17,12 +17,14 @@ instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client
 
 - *Type*: In-process .NET internal API.
 - *Role*: Provider — called by `Program.ProcessSonarAnalysis`.
-- *Contract*: Accepts `serverUrl`, `projectKey`, optional `branch`, and an optional
-  `CancellationToken`. Performs five sequential HTTP API calls and returns a
+- *Contract*: Accepts `serverUrl`, `projectKey`, optional `branch`, optional `pullRequest`,
+  and an optional `CancellationToken`. Performs five sequential HTTP API calls and returns a
   `SonarQualityResult` containing the project name, gate status, conditions, metric name
-  dictionary, issues list, and hot-spots list.
+  dictionary, issues list, and hot-spots list; its `PullRequest` is the pull request key, or
+  `null` when none was given.
 - *Constraints*: `serverUrl` and `projectKey` must not be null or whitespace; throws
-  `ArgumentNullException` for null, `ArgumentException` for empty or whitespace.
+  `ArgumentNullException` for null, `ArgumentException` for empty or whitespace. `branch`
+  and `pullRequest` are mutually exclusive; giving both throws `ArgumentException`.
   Non-2xx HTTP responses raise `InvalidOperationException`. Malformed JSON raises
   `JsonException`. Both propagate to the caller.
 
@@ -43,6 +45,9 @@ instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client
 2. `GetQualityResultByBranchAsync` makes five sequential async HTTP calls: project name from
    `/api/components/show`, quality gate status from `/api/qualitygates/project_status`,
    metric names from `/api/metrics/search`, paginated issues from `/api/issues/search`, and
-   paginated hot-spots from `/api/hotspots/search`.
+   paginated hot-spots from `/api/hotspots/search`. The quality gate, issues, and hot-spots
+   requests carry the `pullRequest` query parameter when a pull request is given, else the
+   `branch` query parameter when a branch is given; the project name and metric names do not
+   vary by analysis and are read without either.
 3. Issues and hot-spots are parsed into `SonarIssue` and `SonarHotSpot` records respectively.
 4. All results are assembled into a `SonarQualityResult` and returned to `Program`.

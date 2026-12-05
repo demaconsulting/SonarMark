@@ -433,6 +433,40 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that Run method with a pull request flag includes the pull request in server requests.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithPullRequestFlag_IncludesPullRequestInServerRequest()
+    {
+        // Arrange - create a capturing mock handler so we can inspect outgoing request URIs
+        var capturingHandler = new CapturingMockHandler();
+        var mockFactory = (string? _) =>
+            new SonarQubeClient(new HttpClient(capturingHandler), false);
+
+        using var context = Context.Create(
+            [
+                "--server", "https://mock.sonarqube.example",
+                "--project-key", "test-project",
+                "--pull-request", "42",
+                "--silent"
+            ],
+            mockFactory);
+
+        // Act - run the program with a pull request flag
+        Program.Run(context);
+
+        // Assert - verify that at least one request included the pull request as a query parameter
+        // and none read a branch, proving that --pull-request is forwarded in place of a branch
+        Assert.True(
+            capturingHandler.CapturedRequests.Any(
+                r => r.Uri != null && r.Uri.Contains("pullRequest=42", StringComparison.Ordinal)),
+            "Expected at least one request URI to include the pull request query parameter");
+        Assert.DoesNotContain(
+            capturingHandler.CapturedRequests,
+            r => r.Uri != null && r.Uri.Contains("branch=", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Test that Run method with a server fetch failure routes the error and returns non-zero exit code
     /// </summary>
     [Fact]

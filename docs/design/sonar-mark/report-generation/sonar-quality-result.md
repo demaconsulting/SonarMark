@@ -36,6 +36,12 @@ conditions table to improve readability.
 
 **HotSpots**: `IReadOnlyList<SonarHotSpot>` — security hot-spots; empty when none are found.
 
+**PullRequest**: `string?` — init-only, non-positional property; the key of the pull request
+the result was read for, or `null` (the default) for a branch or the main branch. When set,
+the dashboard link in the report header is followed by `&pullRequest={PullRequest}`, URL-encoded
+with `Uri.EscapeDataString`. It is not a positional parameter because it is optional and only
+affects the dashboard link.
+
 **SonarQualityCondition**: An immutable data record modeling a single quality gate condition as
 returned by the SonarQube/SonarCloud API, with five individually-accessible fields:
 
@@ -60,7 +66,9 @@ conditions table by `AppendConditionsSection`, and individually tested for rende
 
 Computes the heading prefix (`#` × depth) and sub-heading prefix (`#` × min(depth+1, 6)),
 then delegates to `AppendHeader`, `AppendConditionsSection`, `AppendIssuesSection`, and
-`AppendHotSpotsSection`. Issues and hot-spots sections always appear with a count line;
+`AppendHotSpotsSection`. `AppendHeader` writes the dashboard link
+`{ServerUrl}/dashboard?id={ProjectKey}`, followed by `&pullRequest={PullRequest}` when
+`PullRequest` is set. Issues and hot-spots sections always appear with a count line;
 individual items are listed only when the count is greater than zero. Component paths are
 cleaned by stripping the `{ProjectKey}:` prefix so consumers see relative paths. Metric keys
 in the conditions table are resolved to display names via `MetricNames`; the raw key is used

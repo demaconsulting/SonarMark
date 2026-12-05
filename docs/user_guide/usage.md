@@ -129,6 +129,24 @@ sonarmark --server https://sonarcloud.io \
   --branch feature/new-feature
 ```
 
+#### `--pull-request <key>`
+
+Pull request key to query. The key is the one SonarQube/SonarCloud shows for the pull request,
+usually its number; SonarMark passes it to the server unchanged. `--pull-request` cannot be combined
+with `--branch`: giving both prints
+`Error: --branch and --pull-request cannot be used together` and exits with code 1.
+
+```bash
+# Analyze pull request 42
+sonarmark --server https://sonarcloud.io \
+  --project-key my-org_my-project \
+  --pull-request 42
+```
+
+A pull request analysis covers only the code changed by the pull request: the report lists only the
+issues and security hot-spots on new code, and the quality gate uses only its conditions on new code.
+Pull request analysis requires SonarCloud or SonarQube Server Developer Edition or higher.
+
 #### `--token <token>`
 
 Personal access token for authentication. When `--token` is not supplied, SonarMark
@@ -244,17 +262,35 @@ Integrate SonarMark into your CI/CD pipeline to automatically check code quality
     path: quality-report.md
 ```
 
+### Pull Request Analysis
+
+Report the quality of the pull request under review, for example in a GitHub Actions workflow
+triggered by `pull_request`:
+
+```yaml
+# GitHub Actions example
+- name: Check Pull Request Quality
+  run: |
+    sonarmark \
+      --server https://sonarcloud.io \
+      --project-key ${{ secrets.SONAR_PROJECT_KEY }} \
+      --pull-request ${{ github.event.pull_request.number }} \
+      --token ${{ secrets.SONAR_TOKEN }} \
+      --report pr-quality.md \
+      --enforce
+```
+
 ### Branch Analysis
 
-Analyze specific branches during pull request reviews:
+Analyze a feature or release branch:
 
 ```bash
-# Analyze pull request branch
+# Analyze a feature branch
 sonarmark --server https://sonarcloud.io \
   --project-key my-org_my-project \
-  --branch PR-123 \
+  --branch feature/new-feature \
   --token $SONAR_TOKEN \
-  --report pr-quality.md
+  --report branch-quality.md
 ```
 
 ### Quality Gate Monitoring
@@ -298,6 +334,9 @@ The report begins with the project name and a link to the SonarQube/SonarCloud d
 
 **Dashboard:** <https://sonarcloud.io/dashboard?id=my_project>
 ```
+
+With `--pull-request`, the dashboard link opens the pull request, for example
+`https://sonarcloud.io/dashboard?id=my_project&pullRequest=42`.
 
 ### Quality Gate Status
 

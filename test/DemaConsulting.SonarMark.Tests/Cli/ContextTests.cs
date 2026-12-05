@@ -84,6 +84,7 @@ public sealed class ContextTests : IDisposable
             Assert.Null(context.Server);
             Assert.Null(context.ProjectKey);
             Assert.Null(context.Branch);
+            Assert.Null(context.PullRequest);
             Assert.Null(context.ResultsFile);
             Assert.Equal(0, context.ExitCode);
         }
@@ -439,6 +440,7 @@ public sealed class ContextTests : IDisposable
     [InlineData("--server", "--server requires a server URL argument")]
     [InlineData("--project-key", "--project-key requires a project key argument")]
     [InlineData("--branch", "--branch requires a branch name argument")]
+    [InlineData("--pull-request", "--pull-request requires a pull request key argument")]
     [InlineData("--report", "--report requires a filename argument")]
     [InlineData("--results", "--results requires a results filename argument")]
     [InlineData("--result", "--result requires a results filename argument")]
@@ -545,6 +547,64 @@ public sealed class ContextTests : IDisposable
 
         // Assert
         Assert.Contains("--branch requires a branch name argument", ex.Message);
+    }
+
+    /// <summary>
+    ///     Test creating a context with a pull request key.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PullRequest_SetsPullRequestProperty()
+    {
+        // Arrange - no setup required
+
+        // Act
+        using var context = Context.Create(["--pull-request", "42"]);
+
+        // Assert - the key is exposed unchanged and no branch is implied
+        Assert.Equal("42", context.PullRequest);
+        Assert.Null(context.Branch);
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test creating a context with a missing pull request key.
+    /// </summary>
+    [Fact]
+    public void Context_Create_MissingPullRequest_ThrowsException()
+    {
+        // Arrange - no setup required
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(() => Context.Create(["--pull-request"]));
+
+        // Assert
+        Assert.Contains("--pull-request requires a pull request key argument", ex.Message);
+    }
+
+    /// <summary>
+    ///     Test creating a context with both a branch and a pull request, in either order.
+    /// </summary>
+    /// <param name="firstFlag">The option given first.</param>
+    /// <param name="firstValue">The value of the option given first.</param>
+    /// <param name="secondFlag">The option given second.</param>
+    /// <param name="secondValue">The value of the option given second.</param>
+    [Theory]
+    [InlineData("--branch", "develop", "--pull-request", "42")]
+    [InlineData("--pull-request", "42", "--branch", "develop")]
+    public void Context_Create_BranchAndPullRequest_ThrowsException(
+        string firstFlag,
+        string firstValue,
+        string secondFlag,
+        string secondValue)
+    {
+        // Arrange - no setup required
+
+        // Act
+        var ex = Assert.Throws<ArgumentException>(
+            () => Context.Create([firstFlag, firstValue, secondFlag, secondValue]));
+
+        // Assert - the message names both options and carries no parameter-name suffix
+        Assert.Equal("--branch and --pull-request cannot be used together", ex.Message);
     }
 
     /// <summary>

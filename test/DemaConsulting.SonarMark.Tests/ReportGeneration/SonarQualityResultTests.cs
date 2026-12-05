@@ -110,6 +110,33 @@ public class SonarQualityResultTests
     }
 
     /// <summary>
+    ///     Test ToMarkdown for a pull request result links the dashboard to the URL-encoded pull request
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_WithPullRequest_IncludesPullRequestInDashboardLink()
+    {
+        // Arrange - a pull request key with a reserved character, to prove it is URL-encoded
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "test_project",
+            "Test Project",
+            "OK",
+            [],
+            new Dictionary<string, string>(),
+            [],
+            [])
+        {
+            PullRequest = "pr/42"
+        };
+
+        // Act
+        var markdown = result.ToMarkdown(1);
+
+        // Assert - the dashboard link opens the pull request
+        Assert.Contains("**Dashboard:** <https://sonarcloud.io/dashboard?id=test_project&pullRequest=pr%2F42>", markdown);
+    }
+
+    /// <summary>
     ///     Test ToMarkdown with depth 3 uses correct heading levels
     /// </summary>
     [Fact]

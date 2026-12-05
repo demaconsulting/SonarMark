@@ -209,6 +209,37 @@ sections:
         tests:
           - IntegrationTest_BranchParameter_IsAccepted
 
+      - id: SonarMark-Core-PullRequest
+        title: The system shall accept the --pull-request flag to report the analysis of one pull request.
+        justification: |
+          SonarQube/SonarCloud analyze pull requests separately from branches, and a CI pipeline
+          for a pull request needs the quality gate, issues, and hot-spots of that pull request
+          rather than of the main branch. Verifying end-to-end that the flag is accepted confirms
+          that pull request selection is correctly parsed and forwarded.
+        tags: [system]
+        children:
+          - SonarMark-Cli-Context-PullRequest
+          - SonarMark-Program-PullRequest
+          - SonarMark-Server-PullRequestQuery
+          - SonarMark-Report-PullRequestDashboard
+        tests:
+          - IntegrationTest_PullRequestParameter_IsAccepted
+
+      - id: SonarMark-Core-BranchPullRequestExclusive
+        title: >-
+          The system shall reject --branch combined with --pull-request with an `Error:` message
+          and exit code 1.
+        justification: |
+          A branch analysis and a pull request analysis are different results of a project, so a
+          run can report only one of them. Rejecting the combination, instead of silently choosing
+          one, prevents a report that describes a different analysis than the user asked for.
+        tags: [system]
+        children:
+          - SonarMark-Cli-Context-BranchPullRequestExclusive
+          - SonarMark-Program-ExpectedErrors
+        tests:
+          - IntegrationTest_BranchWithPullRequest_ShowsError
+
       - id: SonarMark-Core-ReportFile
         title: The system shall accept the --report flag to specify the output report file path.
         justification: |

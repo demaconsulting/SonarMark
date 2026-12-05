@@ -164,6 +164,30 @@ sections:
                   - Context_Create_Branch_SetsBranchProperty
                   - Context_Create_MissingBranch_ThrowsException
 
+              - id: SonarMark-Cli-Context-PullRequest
+                title: >-
+                  The tool shall accept the --pull-request flag with a required key value and expose it
+                  for use by the SonarQube HTTP client.
+                justification: |
+                  Pull request quality gates are read from the pull request analysis, which the server
+                  names by a key. Parsing the key in Context and forwarding it to the HTTP client keeps
+                  analysis selection centralized next to the branch option, and a missing key is
+                  reported like any other missing option value.
+                tests:
+                  - Context_Create_PullRequest_SetsPullRequestProperty
+                  - Context_Create_MissingPullRequest_ThrowsException
+
+              - id: SonarMark-Cli-Context-BranchPullRequestExclusive
+                title: >-
+                  The Context unit shall report an argument error when both --branch and --pull-request
+                  are given.
+                justification: |
+                  A branch and a pull request are separate analyses, so only one can be read in a run.
+                  Reporting the combination as an argument error, in either order, stops the run before
+                  any request and tells the user to give only one of them.
+                tests:
+                  - Context_Create_BranchAndPullRequest_ThrowsException
+
               - id: SonarMark-Cli-Context-ExitCode
                 title: The Context unit shall return exit code 0 when no errors have been reported, and exit code 1 when WriteError has been called at least once.
                 justification: |

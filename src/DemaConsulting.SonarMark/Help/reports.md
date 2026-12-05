@@ -47,7 +47,7 @@ fails ([[quality-gates]]).
 The report has, in order:
 
 - A heading at level --depth (default 1) with the text `PROJECT Sonar Analysis`, where PROJECT is the project name.
-- The line `**Dashboard:**` with the link to the project on the server.
+- The line `**Dashboard:**` with the link to the project on the server, or to the pull request with --pull-request.
 - The line `**Quality Gate Status:**` with the status, such as OK or ERROR.
 - A Conditions table of the quality gate conditions (metric, status, comparator, threshold, and actual value), only
   when the gate has any.

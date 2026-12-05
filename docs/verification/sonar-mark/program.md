@@ -94,6 +94,11 @@ appended to the SonarQube API URL, confirming that branch filtering is passed th
 `GetQualityResultByBranchAsync`.
 This scenario is tested by `Program_Run_WithBranchFlag_IncludesBranchInServerRequest`.
 
+**PullRequestFlagIncludesPullRequestInServerRequest**: When `--pull-request` is provided, the
+`pullRequest` parameter is appended to the SonarQube API URLs and no `branch` parameter is sent,
+confirming that the pull request is passed through to `GetQualityResultByBranchAsync`.
+This scenario is tested by `Program_Run_WithPullRequestFlag_IncludesPullRequestInServerRequest`.
+
 **ReportFileInMissingFolderWritesReport**: `Program.Run` with `--report` below a folder that does not exist
 creates the folder and the report, and the exit code stays 0.
 This scenario is tested by `Program_Run_WithReportFileInMissingFolder_WritesReport`.

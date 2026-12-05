@@ -117,6 +117,17 @@ This scenario is tested by `IntegrationTest_TokenParameter_IsAccepted`.
 treating it as an unknown argument, confirming that branch selection is correctly parsed.
 This scenario is tested by `IntegrationTest_BranchParameter_IsAccepted`.
 
+**SonarMark-Core-PullRequest**: When invoked with `--pull-request 42` and no server, the system
+accepts the flag without treating it as an unknown argument and goes on to report the missing
+`--server`, confirming that pull request selection is correctly parsed.
+This scenario is tested by `IntegrationTest_PullRequestParameter_IsAccepted`.
+
+**SonarMark-Core-BranchPullRequestExclusive**: When invoked with both `--branch develop` and
+`--pull-request 42`, the system prints `Error: --branch and --pull-request cannot be used together`
+with no parameter-name suffix and exits with code 1, confirming that the two analyses cannot be
+requested together.
+This scenario is tested by `IntegrationTest_BranchWithPullRequest_ShowsError`.
+
 **SonarMark-Core-ReportFile**: When invoked with `--report`, the system accepts the flag
 without treating it as an unknown argument, confirming that the report path argument is
 correctly parsed and does not cause an unrecognized-argument error.

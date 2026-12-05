@@ -94,6 +94,16 @@ internal sealed class Context : IDisposable
     public string? Branch { get; private init; }
 
     /// <summary>
+    ///     Gets the pull request key to query.
+    /// </summary>
+    /// <remarks>
+    ///     The key is an opaque string as shown by the server (for example a pull request number); it is
+    ///     <see langword="null" /> when <c>--pull-request</c> is not given. It is never set together with
+    ///     <see cref="Branch" />: <see cref="Create(string[])" /> rejects that combination.
+    /// </remarks>
+    public string? PullRequest { get; private init; }
+
+    /// <summary>
     ///     Gets the validation results file path.
     /// </summary>
     public string? ResultsFile { get; private init; }
@@ -121,7 +131,10 @@ internal sealed class Context : IDisposable
     /// <param name="args">Command-line arguments.</param>
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when arguments are invalid, including when both <c>--branch</c> and
+    ///     <c>--pull-request</c> are given.
+    /// </exception>
     /// <remarks>
     ///     This factory method is the primary public entry point for creating a <see cref="Context" />.
     ///     It delegates to <see cref="Create(string[], Func{string?, SonarQubeClient}?)" /> with a
@@ -144,7 +157,10 @@ internal sealed class Context : IDisposable
     /// <param name="httpClientFactory">Optional HTTP client factory for testing.</param>
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when arguments are invalid, including when both <c>--branch</c> and
+    ///     <c>--pull-request</c> are given.
+    /// </exception>
     /// <remarks>
     ///     This overload supports test injection of a mock <see cref="SonarQubeClient" /> without
     ///     modifying production code paths. The <paramref name="httpClientFactory" /> delegate is
@@ -180,6 +196,7 @@ internal sealed class Context : IDisposable
             Server = parser.Server,
             ProjectKey = parser.ProjectKey,
             Branch = parser.Branch,
+            PullRequest = parser.PullRequest,
             ResultsFile = parser.ResultsFile,
             HttpClientFactory = httpClientFactory
         };
@@ -284,6 +301,11 @@ internal sealed class Context : IDisposable
         public string? Branch { get; private set; }
 
         /// <summary>
+        ///     Gets the pull request key to query.
+        /// </summary>
+        public string? PullRequest { get; private set; }
+
+        /// <summary>
         ///     Gets the log file path.
         /// </summary>
         public string? LogFile { get; private set; }
@@ -298,8 +320,9 @@ internal sealed class Context : IDisposable
         /// </summary>
         /// <param name="args">Command-line arguments.</param>
         /// <exception cref="ArgumentException">
-        ///     Thrown for unrecognized flags, missing required argument values, or
-        ///     out-of-range depth values (not 1–6).
+        ///     Thrown for unrecognized flags, missing required argument values,
+        ///     out-of-range depth values (not 1–6), or when both <c>--branch</c> and
+        ///     <c>--pull-request</c> are given.
         /// </exception>
         public void ParseArguments(string[] args)
         {
@@ -309,6 +332,14 @@ internal sealed class Context : IDisposable
             {
                 var arg = args[i++];
                 i = ParseArgument(arg, args, i);
+            }
+
+            // A branch and a pull request are separate analyses of a project, so only one can be read.
+            // Checked after the loop so the order of the two options does not matter; no parameter name,
+            // because Program prints the message, which must not end in "(Parameter 'args')"
+            if (Branch != null && PullRequest != null)
+            {
+                throw new ArgumentException("--branch and --pull-request cannot be used together");
             }
         }
 
@@ -379,6 +410,10 @@ internal sealed class Context : IDisposable
                     Branch = GetRequiredStringArgument(arg, args, index, "a branch name argument");
                     return index + 1;
 
+                case "--pull-request":
+                    PullRequest = GetRequiredStringArgument(arg, args, index, "a pull request key argument");
+                    return index + 1;
+
                 // Accept --result as a legacy alias so older scripts continue working
                 case "--result":
                 case "--results":
@@ -413,6 +448,7 @@ internal sealed class Context : IDisposable
             "--server",
             "--project-key",
             "--branch",
+            "--pull-request",
             "--result",
             "--results"
         ];

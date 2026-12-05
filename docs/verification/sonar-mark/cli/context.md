@@ -18,6 +18,7 @@ N/A - standard test environment.
 - `Context.Create` with no arguments returns a default context with `Version=false`, `Help=false`,
   `Silent=false`, `Validate=false`, `Depth=1`, and `ExitCode=0`.
 - Invalid or missing argument values throw `ArgumentException` with a descriptive message.
+- `--branch` together with `--pull-request` throws `ArgumentException`.
 - `WriteError` always sets `ExitCode` to 1 regardless of silent mode.
 - The `SONAR_TOKEN` environment variable is used as a fallback for the authentication token when
   `--token` is not supplied on the command line.
@@ -123,6 +124,22 @@ This scenario is tested by `Context_Create_Branch_SetsBranchProperty`.
 **MissingBranchThrowsException**: `--branch` without a following value throws `ArgumentException`
 containing the flag name, confirming that the factory method validates the required branch value.
 This scenario is tested by `Context_Create_MissingBranch_ThrowsException`.
+
+**PullRequestSetsPullRequestProperty**: `--pull-request 42` stores the key in `context.PullRequest`
+and leaves `context.Branch` null, confirming that pull request selection is parsed and available for
+API calls.
+This scenario is tested by `Context_Create_PullRequest_SetsPullRequestProperty`.
+
+**MissingPullRequestThrowsException**: `--pull-request` without a following value throws
+`ArgumentException` containing the flag name, confirming that the key value is required. The same
+error for `--pull-request` followed by another option is covered by
+`Context_Create_StringFlagFollowedByFlag_ThrowsException`.
+This scenario is tested by `Context_Create_MissingPullRequest_ThrowsException`.
+
+**BranchAndPullRequestThrowsException**: `--branch` together with `--pull-request`, in either order,
+throws `ArgumentException` with exactly the message `--branch and --pull-request cannot be used
+together`, confirming that the combination is rejected with no parameter-name suffix.
+This scenario is tested by `Context_Create_BranchAndPullRequest_ThrowsException`.
 
 **UnsupportedArgumentThrowsException**: An unrecognized flag such as `--unsupported` throws
 `ArgumentException` containing the flag name, confirming that unknown flags are rejected early.

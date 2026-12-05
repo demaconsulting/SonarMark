@@ -52,7 +52,7 @@ Read the exit code first, then find the message you see below and apply the fix 
 - `--server parameter is required`, `--project-key parameter is required`: Add the option ([[sonar-server]]).
 - `HTTP 401 error from server`: The token is missing or wrong.
 - `HTTP 403 error from server`, `HTTP 404 error from server`: Usually the token is missing or its user cannot see
-  the project, or the project key or branch is wrong.
+  the project, or the project key, branch, or pull request is wrong.
 - `An invalid request URI was provided`: Add https:// to --server (example: [[#no-scheme]]).
 - `Invalid ... response: missing ...`, `Invalid response: missing ...`: The address is usually not that of a
   SonarQube or SonarCloud server.
@@ -65,6 +65,7 @@ Read the exit code first, then find the message you see below and apply the fix 
   ([[command-line]]).
 - `requires a ... argument`: The option before it needs a value.
 - `requires a depth between 1 and 6`: --depth takes a whole number from 1 to 6.
+- `--branch and --pull-request cannot be used together`: Give only one of them ([[sonar-server]]).
 - `Unknown help card`: The topic does not exist. The message lists the topics (example: [[#unknown-topic]]).
 
 ## Server failures

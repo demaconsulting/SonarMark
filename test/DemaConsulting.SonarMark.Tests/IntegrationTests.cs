@@ -424,6 +424,50 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that pull request parameter is accepted
+    /// </summary>
+    [Fact]
+    public void IntegrationTest_PullRequestParameter_IsAccepted()
+    {
+        // Run the application with pull request parameter
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--pull-request", "42");
+
+        // Verify error exit code (missing server and project-key)
+        Assert.Equal(1, exitCode);
+
+        // Verify it's not an argument error: the run got as far as checking the server
+        Assert.DoesNotContain("Unsupported argument", output);
+        Assert.Contains("--server parameter is required", output);
+    }
+
+    /// <summary>
+    ///     Test that combining branch and pull request parameters shows error
+    /// </summary>
+    [Fact]
+    public void IntegrationTest_BranchWithPullRequest_ShowsError()
+    {
+        // Run the application with both branch and pull request parameters
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--branch", "develop",
+            "--pull-request", "42");
+
+        // Verify error exit code
+        Assert.Equal(1, exitCode);
+
+        // Verify error message, with no "(Parameter 'args')" suffix
+        Assert.Contains("Error:", output);
+        Assert.Contains("--branch and --pull-request cannot be used together", output);
+        Assert.DoesNotContain("(Parameter", output);
+    }
+
+    /// <summary>
     ///     Test that enforce flag is accepted
     /// </summary>
     [Fact]

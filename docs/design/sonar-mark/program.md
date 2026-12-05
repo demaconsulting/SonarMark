@@ -67,8 +67,8 @@ stream.
 
 All output is routed through the `context` parameter rather than written directly to `Console`,
 preserving the silent-mode contract so callers running with `--silent` suppress help output.
-The text is the usage synopsis (including `sonarmark help [topic]`) and the options table, and
-it ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+The text is the usage synopsis (including `sonarmark help [topic]`) and the options table (including
+`--branch` and `--pull-request`), and it ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 **Run**: Dispatches to the appropriate subsystem based on context flags.
 
@@ -94,8 +94,10 @@ the report.
   `--report` was specified, the markdown file has been written or an error has been recorded.
 
 When `context.HttpClientFactory` is non-null, invokes it to obtain a `SonarQubeClient` (the
-test injection path). When null, falls back to `new SonarQubeClient(context.Token)`. On
-`--enforce`, writes an error if the quality gate status is `ERROR`.
+test injection path). When null, falls back to `new SonarQubeClient(context.Token)`. Prints
+`Branch: {name}` or `Pull Request: {key}` when one was given, and passes `context.Branch` and
+`context.PullRequest` to `GetQualityResultByBranchAsync`; `Context` has already rejected giving
+both. On `--enforce`, writes an error if the quality gate status is `ERROR`.
 
 ### Error Handling
 

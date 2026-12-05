@@ -476,6 +476,104 @@ public class SonarQubeClientTests
     }
 
     /// <summary>
+    ///     Test that when a pull request is specified the analysis-scoped endpoints include the pull request
+    ///     query parameter in place of a branch, and the result carries the pull request key
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests()
+    {
+        // Arrange - build mock handler that serves all required API responses
+        var handler = new MockHttpMessageHandler();
+
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+
+        // Quality gate status response — no conditions
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+
+        // Metrics search response
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[]}
+            """));
+
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - call with an explicit pull request key
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            pullRequest: "42",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - all five requests were made
+        Assert.Equal(5, handler.CapturedRequests.Count);
+
+        // The pull request parameter is applicable to the quality gate, issues, and hot-spots endpoints
+        static Uri FindRequest(IReadOnlyList<Uri?> requests, string pathFragment)
+        {
+            foreach (var requestUri in requests)
+            {
+                if (requestUri != null &&
+                    requestUri.AbsolutePath.Contains(pathFragment, StringComparison.Ordinal))
+                {
+                    return requestUri;
+                }
+            }
+
+            throw new InvalidOperationException($"Expected request for '{pathFragment}' was not sent.");
+        }
+
+        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/qualitygates/project_status").Query, StringComparison.Ordinal);
+        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/issues/search").Query, StringComparison.Ordinal);
+        Assert.Contains("pullRequest=42", FindRequest(handler.CapturedRequests, "/api/hotspots/search").Query, StringComparison.Ordinal);
+
+        // Assert - no request reads a branch, and the result identifies the pull request
+        Assert.DoesNotContain(
+            handler.CapturedRequests,
+            r => r != null && r.Query.Contains("branch=", StringComparison.Ordinal));
+        Assert.Equal("42", result.PullRequest);
+    }
+
+    /// <summary>
+    ///     Test that giving both a branch and a pull request throws ArgumentException before any request
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_BranchAndPullRequest_ThrowsArgumentException()
+    {
+        // Arrange - a handler with no responses: any request would fail the test
+        var handler = new MockHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act & Assert - the combination is rejected
+        await Assert.ThrowsAsync<ArgumentException>(
+            async () => await client.GetQualityResultByBranchAsync(
+                "https://sonar.example.com",
+                "my-project",
+                branch: "main",
+                pullRequest: "42",
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        // Assert - no request was sent
+        Assert.Empty(handler.CapturedRequests);
+    }
+
+    /// <summary>
     ///     Test that quality gate conditions are present in the result with all fields correctly mapped
     /// </summary>
     [Fact]
