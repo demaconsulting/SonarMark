@@ -22,7 +22,7 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **HelpVerbPrintsTopicIndex**: `TryRun` is called with `["help"]`; it answers with exit code 0 and the
-output lists the command of every root topic.
+output lists every root topic.
 This scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero`.
 
 **ShippedCatalogPassesValidation**: The catalog configuration from `CreateOptions` is validated with

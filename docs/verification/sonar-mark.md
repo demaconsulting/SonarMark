@@ -87,7 +87,7 @@ dispatch writes usage information to the console.
 This scenario is tested by `IntegrationTest_HelpFlag_OutputsUsageInformation`.
 
 **SonarMark-Core-HelpTopics**: When invoked with the `help` command as the sole argument, the
-system lists every root topic with its command, prints no banner, and exits with code 0.
+system lists every root topic, prints no banner, and exits with code 0.
 This scenario is tested by `IntegrationTest_HelpTopics_HelpVerb_ListsTopics`.
 
 **SonarMark-Core-HelpUnknownTopic**: When invoked with `help no-such-topic`, which names a topic
