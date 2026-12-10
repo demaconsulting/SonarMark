@@ -23,6 +23,7 @@ sections:
               - SonarMark-Server-BranchQuery
               - SonarMark-Server-PullRequestQuery
               - SonarMark-Server-ProjectName
+              - SonarMark-Server-ErrorDetails
               - SonarMark-SonarIntegration-Conditions
               - SonarMark-SonarIntegration-MetricMapping
               - SonarMark-HotSpot-Record

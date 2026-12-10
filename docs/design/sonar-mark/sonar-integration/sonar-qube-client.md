@@ -138,8 +138,22 @@ and `paging.total` from each response to determine whether more pages remain. St
 
 #### Error Handling
 
-Non-2xx HTTP responses raise `InvalidOperationException` with the HTTP status code and reason
-phrase in the message. Missing required JSON properties raise `InvalidOperationException` with
+Non-2xx HTTP responses raise `InvalidOperationException` with the message
+`HTTP {code} error from server: {detail}`. Every request builds the detail with the private
+static helper `GetHttpErrorDetailAsync`, which reads the response body and picks the first
+available of:
+
+1. The non-empty `errors[].msg` messages of a SonarQube/SonarCloud error body
+   (`{"errors":[{"msg":"..."}]}`), joined with `"; "`; the private static helper
+   `ParseSonarErrorMessages` extracts them.
+2. The non-empty reason phrase of the response.
+3. The name of the status code (for example `NotFound`).
+
+The body comes first because it names the actual cause (for example a branch that does not
+exist), while the reason phrase is missing under HTTP/2 and behind proxies that send a status line
+without one. A body that cannot be read, or that is not SonarQube error JSON (such as an HTML page
+from a proxy), falls through to the next choice and never raises an exception, because that
+exception would hide the HTTP error. Missing required JSON properties raise `InvalidOperationException` with
 a descriptive message. `JsonDocument.Parse` errors raise `JsonException`, which propagates to
 the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null, empty, or
 whitespace server URL or project key) and a branch given together with a pull request raise

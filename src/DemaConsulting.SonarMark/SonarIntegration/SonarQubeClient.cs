@@ -211,8 +211,10 @@ internal sealed class SonarQubeClient : IDisposable
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            // Report the server's own explanation of the failure, not just the status code
+            var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
             throw new InvalidOperationException(
-                $"HTTP {(int)response.StatusCode} error from server: {response.ReasonPhrase}");
+                $"HTTP {(int)response.StatusCode} error from server: {detail}");
         }
 
         // Parse JSON response
@@ -266,8 +268,10 @@ internal sealed class SonarQubeClient : IDisposable
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            // Report the server's own explanation of the failure, not just the status code
+            var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
             throw new InvalidOperationException(
-                $"HTTP {(int)response.StatusCode} error from server: {response.ReasonPhrase}");
+                $"HTTP {(int)response.StatusCode} error from server: {detail}");
         }
 
         // Parse JSON response
@@ -458,8 +462,10 @@ internal sealed class SonarQubeClient : IDisposable
             using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                // Report the server's own explanation of the failure, not just the status code
+                var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
                 throw new InvalidOperationException(
-                    $"HTTP {(int)response.StatusCode} error from server: {response.ReasonPhrase}");
+                    $"HTTP {(int)response.StatusCode} error from server: {detail}");
             }
 
             // Parse JSON response and dispose the document after extracting needed data
@@ -567,8 +573,10 @@ internal sealed class SonarQubeClient : IDisposable
         using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            // Report the server's own explanation of the failure, not just the status code
+            var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
             throw new InvalidOperationException(
-                $"HTTP {(int)response.StatusCode} error from server: {response.ReasonPhrase}");
+                $"HTTP {(int)response.StatusCode} error from server: {detail}");
         }
 
         // Parse JSON response
@@ -604,6 +612,117 @@ internal sealed class SonarQubeClient : IDisposable
         }
 
         return metricNames;
+    }
+
+    /// <summary>
+    ///     Builds the detail text that explains why the server rejected a request
+    /// </summary>
+    /// <remarks>
+    ///     Every failed request reports <c>HTTP {code} error from server: {detail}</c>, and this helper
+    ///     supplies the detail so that all requests explain failures the same way. The reason phrase alone
+    ///     is not enough: HTTP/2 has no reason phrase, and some reverse proxies send a status line with
+    ///     none, which left the user with an empty explanation. SonarQube/SonarCloud put the actual cause
+    ///     in the body as <c>{"errors":[{"msg":"..."}]}</c> (for example a branch that does not exist), so
+    ///     the detail is chosen in this order:
+    ///     <list type="number">
+    ///         <item>The non-empty <c>errors[].msg</c> messages of the body, joined with <c>"; "</c>.</item>
+    ///         <item>The non-empty reason phrase of the response.</item>
+    ///         <item>The name of the status code (for example <c>NotFound</c>).</item>
+    ///     </list>
+    ///     The helper never fails because of the body: a body that cannot be read or is not SonarQube
+    ///     error JSON falls through to the next choice, because an exception here would hide the HTTP
+    ///     error the caller is about to report. Reads the response body (network I/O); otherwise free of
+    ///     side effects and safe for concurrent use on different responses.
+    /// </remarks>
+    /// <param name="response">Failed HTTP response whose body has not yet been read. Must not be null.</param>
+    /// <param name="cancellationToken">Cancellation token for reading the response body</param>
+    /// <returns>Non-empty detail text describing the failure</returns>
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is canceled while the body is read.
+    /// </exception>
+    private static async Task<string> GetHttpErrorDetailAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        // Read the body; a body that cannot be read just means the server's message is unavailable
+        string? body;
+        try
+        {
+            body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            body = null;
+        }
+
+        // Prefer the server's own error messages, which name the actual cause
+        var serverMessages = ParseSonarErrorMessages(body);
+        if (!string.IsNullOrEmpty(serverMessages))
+        {
+            return serverMessages;
+        }
+
+        // Fall back to the reason phrase, when the server or proxy sent one
+        if (!string.IsNullOrWhiteSpace(response.ReasonPhrase))
+        {
+            return response.ReasonPhrase;
+        }
+
+        // Fall back to the status code name, which is always available
+        return response.StatusCode.ToString();
+    }
+
+    /// <summary>
+    ///     Extracts the error messages from a SonarQube/SonarCloud error response body
+    /// </summary>
+    /// <remarks>
+    ///     SonarQube/SonarCloud web API errors have the body <c>{"errors":[{"msg":"..."}]}</c>. Any other
+    ///     body (empty, HTML from a proxy, malformed JSON, or JSON of another shape) yields null so that
+    ///     <see cref="GetHttpErrorDetailAsync"/> can fall back to other detail; this method never throws
+    ///     for any body content. Pure function.
+    /// </remarks>
+    /// <param name="body">Response body text; null or whitespace yields null</param>
+    /// <returns>
+    ///     The non-whitespace <c>errors[].msg</c> values joined with <c>"; "</c>, or null when the body
+    ///     holds no such message
+    /// </returns>
+    private static string? ParseSonarErrorMessages(string? body)
+    {
+        // An empty body cannot hold an error message
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            // Locate the errors array; any other JSON shape is not a SonarQube error body
+            using var jsonDoc = JsonDocument.Parse(body);
+            var root = jsonDoc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("errors", out var errorsElement) ||
+                errorsElement.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            // Collect every non-empty string message, skipping entries of any other shape
+            var messages = errorsElement.EnumerateArray()
+                .Where(error => error.ValueKind == JsonValueKind.Object)
+                .Select(error => error.TryGetProperty("msg", out var msgElement) &&
+                                 msgElement.ValueKind == JsonValueKind.String
+                    ? msgElement.GetString()
+                    : null)
+                .Where(message => !string.IsNullOrWhiteSpace(message))
+                .ToList();
+
+            return messages.Count > 0 ? string.Join("; ", messages) : null;
+        }
+        catch (JsonException)
+        {
+            // A body that is not JSON (for example an HTML error page) holds no SonarQube message
+            return null;
+        }
     }
 
     /// <summary>
