@@ -133,6 +133,111 @@ public class SonarQubeClientTests
     }
 
     /// <summary>
+    ///     Test that an HTTP error with a SonarQube error body and no reason phrase reports the server's messages
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_ErrorBodyWithEmptyReasonPhrase_ReportsServerMessages()
+    {
+        // Arrange - the project exists, but the quality gate request fails with 404, no reason phrase
+        // (as under HTTP/2 or behind a proxy), and a SonarQube error body with two messages
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+        handler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            ReasonPhrase = string.Empty,
+            Content = new StringContent(
+                """
+                {"errors":[{"msg":"Branch 'my-branch' in project 'my-project' not found"},{"msg":"Check the branch name"}]}
+                """,
+                System.Text.Encoding.UTF8,
+                "application/json")
+        });
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - request the quality result for the missing branch
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await client.GetQualityResultByBranchAsync(
+                "https://sonarqube.example.com",
+                "my-project",
+                "my-branch",
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        // Assert - the message keeps the status prefix and carries every server message
+        Assert.Equal(
+            "HTTP 404 error from server: Branch 'my-branch' in project 'my-project' not found; Check the branch name",
+            ex.Message);
+    }
+
+    /// <summary>
+    ///     Test that an HTTP error with no body and no reason phrase reports the status code name
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_NoBodyAndEmptyReasonPhrase_ReportsStatusCodeName()
+    {
+        // Arrange - the first request fails with 404, an empty body, and no reason phrase
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            ReasonPhrase = string.Empty
+        });
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - request the quality result
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await client.GetQualityResultByBranchAsync(
+                "https://sonarqube.example.com",
+                "my-project",
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        // Assert - with nothing else to report, the message names the status code
+        Assert.Equal("HTTP 404 error from server: NotFound", ex.Message);
+    }
+
+    /// <summary>
+    ///     Test that an HTTP error with a non-JSON body reports the reason phrase instead of a parse error
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_NonJsonBodyWithReasonPhrase_ReportsReasonPhrase()
+    {
+        // Arrange - the project, quality gate, and metrics requests succeed, then the issues request
+        // fails with 502 and an HTML error page from a proxy
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[]}
+            """));
+        handler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.BadGateway)
+        {
+            ReasonPhrase = "Bad Gateway",
+            Content = new StringContent(
+                "<html><body><h1>502 Bad Gateway</h1></body></html>",
+                System.Text.Encoding.UTF8,
+                "text/html")
+        });
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - request the quality result; the paged issues request fails
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await client.GetQualityResultByBranchAsync(
+                "https://sonarqube.example.com",
+                "my-project",
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        // Assert - the HTTP error is reported with the reason phrase, not hidden by a JSON parse error
+        Assert.Equal("HTTP 502 error from server: Bad Gateway", ex.Message);
+    }
+
+    /// <summary>
     ///     Test that issues spanning multiple pages are all accumulated into the result
     /// </summary>
     [Fact]

@@ -17,6 +17,9 @@ N/A - standard test environment.
 
 - All unit tests in `SonarQubeClientTests` pass with zero failures.
 - Non-2xx HTTP responses throw `InvalidOperationException` containing the HTTP status code.
+- The exception message explains the failure with the server's error messages when the body has
+  them, else the reason phrase, else the status code name; a non-JSON body never hides the HTTP
+  error.
 - Issue and hot-spot pagination accumulates results across all pages into a single list.
 - A provided token produces a Base64-encoded Basic Authorization header; no token produces no
   Authorization header.
@@ -54,6 +57,26 @@ This scenario is tested by
 confirming that server-side errors are surfaced as typed exceptions.
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_Http500Error_ThrowsInvalidOperationExceptionWithStatusCode`.
+
+**ErrorBodyWithEmptyReasonPhraseReportsServerMessages**: When the quality gate request returns HTTP
+404 with an empty reason phrase and a body holding two SonarQube `errors[].msg` messages, the
+exception message is exactly `HTTP 404 error from server: ` followed by both messages joined with
+`; `, confirming that the server's explanation is reported when no reason phrase is sent.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_ErrorBodyWithEmptyReasonPhrase_ReportsServerMessages`.
+
+**NoBodyAndEmptyReasonPhraseReportsStatusCodeName**: When the first request returns HTTP 404 with an
+empty body and an empty reason phrase, the exception message is exactly
+`HTTP 404 error from server: NotFound`, confirming that the detail is never empty.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_NoBodyAndEmptyReasonPhrase_ReportsStatusCodeName`.
+
+**NonJsonBodyWithReasonPhraseReportsReasonPhrase**: When the paged issues request returns HTTP 502
+with the reason phrase `Bad Gateway` and an HTML body, the exception is an
+`InvalidOperationException` with the message `HTTP 502 error from server: Bad Gateway`, confirming
+that a body which is not JSON does not raise a parse error that hides the HTTP error.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_NonJsonBodyWithReasonPhrase_ReportsReasonPhrase`.
 
 **IssuesPaginatedAcrossTwoPagesAccumulatesAllIssues**: When the mock `/api/issues/search` endpoint
 returns results across two pages, the client accumulates all items into a single list in the returned

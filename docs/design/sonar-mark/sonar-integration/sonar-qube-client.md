@@ -138,15 +138,29 @@ and `paging.total` from each response to determine whether more pages remain. St
 
 #### Error Handling
 
-Non-2xx HTTP responses raise `InvalidOperationException` with the HTTP status code and reason
-phrase in the message. Missing required JSON properties raise `InvalidOperationException` with
-a descriptive message. `JsonDocument.Parse` errors raise `JsonException`, which propagates to
-the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null, empty, or
-whitespace server URL or project key) and a branch given together with a pull request raise
-`ArgumentException` (or `ArgumentNullException`); these are contract violations that the
-`Context` argument validation and `Program.ProcessSonarAnalysis` prevent before the client is
-called. All exceptions propagate to `Program.ProcessSonarAnalysis`, which catches
-`InvalidOperationException` and reports it via `context.WriteError`.
+Non-2xx HTTP responses raise `InvalidOperationException` with the message
+`HTTP {code} error from server: {detail}`. Every request builds the detail with the private
+static helper `GetHttpErrorDetailAsync`, which reads the response body and picks the first
+available of:
+
+1. The non-empty `errors[].msg` messages of a SonarQube/SonarCloud error body
+   (`{"errors":[{"msg":"..."}]}`), joined with `"; "`; the private static helper
+   `ParseSonarErrorMessages` extracts them.
+2. The non-empty reason phrase of the response.
+3. The name of the status code (for example `NotFound`).
+
+The body comes first because it names the actual cause (for example a branch that does not exist), while the reason
+phrase is missing under HTTP/2 and behind proxies that send a status line without one. An error body that cannot be read
+(a transport or I/O failure, or content that is already disposed), or that cannot be parsed as SonarQube error JSON
+(such as an HTML page from a proxy), falls through to the reason phrase or the status code name and never raises an
+exception, because that exception would hide the HTTP error; cancellation still propagates as
+`OperationCanceledException`. For a successful (2xx) response, missing required JSON properties raise
+`InvalidOperationException` with a descriptive message, and malformed JSON makes `JsonDocument.Parse` raise
+`JsonException`, which propagates to the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null,
+empty, or whitespace server URL or project key) and a branch given together with a pull request raise
+`ArgumentException` (or `ArgumentNullException`); these are contract violations that the `Context` argument validation
+and `Program.ProcessSonarAnalysis` prevent before the client is called. All exceptions propagate to
+`Program.ProcessSonarAnalysis`, which catches `InvalidOperationException` and reports it via `context.WriteError`.
 
 #### Dependencies
 

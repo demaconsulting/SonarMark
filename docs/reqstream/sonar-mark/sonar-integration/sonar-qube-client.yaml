@@ -92,3 +92,20 @@ sections:
                 tests:
                   - SonarQubeClient_GetQualityResultByBranchAsync_WithPullRequest_IncludesPullRequestInAllRequests
                   - SonarQubeClient_GetQualityResultByBranchAsync_PullRequestWithReservedCharacter_UrlEncodesPullRequest
+
+              - id: SonarMark-Server-ErrorDetails
+                title: >-
+                  When the server rejects a request, the HTTP client shall report the HTTP status code
+                  with a non-empty explanation, using the server's error messages when the response
+                  provides them.
+                justification: |
+                  A failed request, such as one for a branch or pull request that does not exist, is
+                  only correctable when the user can see why it failed. SonarQube and SonarCloud
+                  explain the cause in the response body, while the HTTP reason phrase is absent under
+                  HTTP/2 and behind proxies that omit it. Reporting the server's messages, else the
+                  reason phrase, else the status code name, ensures the explanation is never empty, and
+                  a body that is not an error message must not hide the HTTP error.
+                tests:
+                  - SonarQubeClient_GetQualityResultByBranchAsync_ErrorBodyWithEmptyReasonPhrase_ReportsServerMessages
+                  - SonarQubeClient_GetQualityResultByBranchAsync_NoBodyAndEmptyReasonPhrase_ReportsStatusCodeName
+                  - SonarQubeClient_GetQualityResultByBranchAsync_NonJsonBodyWithReasonPhrase_ReportsReasonPhrase
