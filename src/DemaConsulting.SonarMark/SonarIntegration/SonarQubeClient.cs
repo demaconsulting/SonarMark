@@ -629,10 +629,12 @@ internal sealed class SonarQubeClient : IDisposable
     ///         <item>The non-empty reason phrase of the response.</item>
     ///         <item>The name of the status code (for example <c>NotFound</c>).</item>
     ///     </list>
-    ///     The helper never fails because of the body: a body that cannot be read or is not SonarQube
-    ///     error JSON falls through to the next choice, because an exception here would hide the HTTP
-    ///     error the caller is about to report. Reads the response body (network I/O); otherwise free of
-    ///     side effects and safe for concurrent use on different responses.
+    ///     The helper never fails because of the body: a body that cannot be read (a transport or I/O
+    ///     failure, or content that is already disposed) or is not SonarQube error JSON falls through to
+    ///     the next choice, because an exception here would hide the HTTP error the caller is about to
+    ///     report. Cancellation is not a body failure and still propagates. Reads the response body
+    ///     (network I/O); otherwise free of side effects and safe for concurrent use on different
+    ///     responses.
     /// </remarks>
     /// <param name="response">Failed HTTP response whose body has not yet been read. Must not be null.</param>
     /// <param name="cancellationToken">Cancellation token for reading the response body</param>
@@ -644,13 +646,15 @@ internal sealed class SonarQubeClient : IDisposable
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        // Read the body; a body that cannot be read just means the server's message is unavailable
+        // Read the body; a body that cannot be read (transport or I/O failure, or disposed content)
+        // just means the server's message is unavailable. OperationCanceledException is not caught,
+        // so cancellation still propagates to the caller
         string? body;
         try
         {
             body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or ObjectDisposedException)
         {
             body = null;
         }
