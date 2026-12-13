@@ -93,13 +93,14 @@ sections:
 
       - id: SonarMark-Quality-SupplyChainTransparency
         title: >-
-          The repository shall rely on SbomMark to embed and check the SBOMs of its tool package.
+          Every released package shall embed accurate, verifiable CycloneDX and SPDX software
+          bills of materials that meet the NTIA minimum elements.
         justification: |
-          Consumers of the tool package depend on its software bill of materials to inventory the
-          components it ships. SbomMark generates the SBOMs during packing and verifies and checks
-          them in CI. This grouping requirement links the SbomMark OTS requirement to the quality
-          root so it participates in orphan detection without being falsely reported as
-          disconnected from tool functionality.
+          Consumers of a package depend on its software bill of materials to inventory the
+          components it ships and to match them against vulnerability data. The bills of materials
+          must therefore describe exactly the files and dependencies that the package contains, be
+          available in both common formats, and carry the minimum elements that regulators expect,
+          and the build must fail when they do not.
           This requirement is satisfied by its children: it is a non-atomic (grouping)
           requirement, and verification evidence is carried by each atomic child
           requirement's tests.
