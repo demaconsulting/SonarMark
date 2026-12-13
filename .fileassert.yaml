@@ -1,8 +1,11 @@
 ---
 # FileAssert document validation tests for SonarMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
+# Tags: sonarscanner, sbommark, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
 #
+# NOTE: the sbommark test runs in the build job after 'dotnet pack' and provides the OTS evidence
+# that SbomMark embedded the CycloneDX and SPDX SBOMs in the package (the SbomMark self-validation
+# covers the rest of its functionality).
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -19,6 +22,25 @@ tests:
         count: 1
         text:
           - contains: "ceTaskId="
+
+  # --- SBOM EMBEDDED IN THE PACKAGE ---
+
+  - name: SbomMark_PackageSboms
+    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the tool package"
+    tags: [sbommark]
+    files:
+      - pattern: "src/DemaConsulting.SonarMark/bin/Release/*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "CycloneDX"
+            - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
+              count: 1
+              text:
+                - contains: "SPDX-2.3"
 
   # --- BUILD NOTES ---
 

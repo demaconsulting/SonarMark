@@ -59,6 +59,9 @@ words:
   - sarif
   - Sarif
   - SARIF
+  - sbommark
+  - sboms
+  - cyclonedx
   - Sensmetry
   - shopt
   - slnx

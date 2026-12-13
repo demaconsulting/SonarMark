@@ -40,6 +40,7 @@ input-files:
   - docs/verification/ots/tools/reqstream.md
   - docs/verification/ots/tools/reviewmark.md
   - docs/verification/ots/tools/sarifmark.md
+  - docs/verification/ots/tools/sbommark.md
   - docs/verification/ots/tools/sonarscanner.md
   - docs/verification/ots/tools/sysml2tools.md
   - docs/verification/ots/tools/textlint.md

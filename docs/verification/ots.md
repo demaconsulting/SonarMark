@@ -28,6 +28,7 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 - ReqStream (*reqstream.md*) — requirements traceability tool
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
+- SbomMark (*sbommark.md*) — package SBOM generation and checking tool
 - SonarScanner (*sonarscanner.md*) — SonarCloud static analysis submission tool
 - SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
 - TextLint (*textlint.md*) — spell-checking tool
