@@ -1,0 +1,25 @@
+---
+# SbomMark OTS Software Requirements
+#
+# Requirements for the SbomMark tool that embeds a software bill of materials (SBOM) in the tool package.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SbomMark Requirements
+        requirements:
+          - id: SonarMark-OTS-SbomMark
+            title: SbomMark shall embed CycloneDX and SPDX SBOMs in the tool package and verify them against the
+              package.
+            justification: |
+              DemaConsulting.SbomMark.MSBuild runs during 'dotnet pack' and embeds a CycloneDX 1.6 and
+              an SPDX 2.3 SBOM in the NuGet tool package, naming every shipped binary under the
+              component that brought it. The DemaConsulting.SbomMark.Tool command 'sbommark' then
+              verifies that the SBOMs still describe the files of the package and checks them against
+              a conformance profile. The tool's self-validation covers SBOM generation and package
+              verification, and FileAssert checks that the package built by CI carries both SBOMs.
+            tags: [ots]
+            tests:
+              - SbomMarkTool_GenerateBothFormats
+              - SbomMarkTool_VerifyPackage
+              - SbomMark_PackageSboms

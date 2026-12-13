@@ -72,6 +72,13 @@
       ],
       "rollForward": false
     },
+    "demaconsulting.sbommark.tool": {
+      "version": "0.1.0-beta.2",
+      "commands": [
+        "sbommark"
+      ],
+      "rollForward": false
+    },
     "demaconsulting.canvasnet.tool": {
       "version": "0.2.0",
       "commands": [

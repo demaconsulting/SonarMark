@@ -149,7 +149,7 @@ jobs:
           JOB_ID="build-${OS_SHORT}"
           dotnet versionmark --capture --job-id "${JOB_ID}" \
             --output "artifacts/versionmark-${JOB_ID}.json" -- \
-            dotnet git dotnet-sonarscanner versionmark
+            dotnet git dotnet-sonarscanner versionmark fileassert sbommark
           echo "✓ Tool versions captured"
 
       # === CAPTURE OTS SELF-VALIDATION RESULTS ===
@@ -162,6 +162,12 @@ jobs:
           dotnet versionmark
           --validate
           --results artifacts/versionmark-self-validation-${{ matrix.os }}.trx
+
+      - name: Run SbomMark self-validation
+        run: >
+          dotnet sbommark
+          --validate
+          --results artifacts/sbommark-self-validation-${{ matrix.os }}.trx
 
       # === BUILD AND TEST ===
       # This section builds and tests the project.
@@ -224,6 +230,7 @@ jobs:
           dotnet fileassert
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
+
       - name: Create Dotnet Tool
         env:
           VERSION: ${{ inputs.version }}
@@ -234,6 +241,33 @@ jobs:
           --no-restore
           --configuration Release
           --property:PackageVersion="$VERSION"
+
+      # SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package during 'dotnet pack'.
+      # 'verify' checks that they still describe every file of the package, and 'check' evaluates
+      # them against the NTIA 2021 minimum elements; either fails the build on a finding.
+      - name: Verify and check package SBOMs with SbomMark
+        shell: bash
+        run: |
+          for package in src/DemaConsulting.SonarMark/bin/Release/*.nupkg; do
+            dotnet sbommark verify "$package"
+            dotnet sbommark check "$package" --profile ntia-2021
+          done
+
+      # Informational: BSI TR-03183-2 status of the package SBOMs; never fails the job.
+      - name: Report BSI TR-03183-2 status of package SBOMs with SbomMark
+        shell: bash
+        continue-on-error: true
+        run: |
+          for package in src/DemaConsulting.SonarMark/bin/Release/*.nupkg; do
+            dotnet sbommark check "$package" --profile bsi-tr-03183-2 || true
+          done
+
+      # FileAssert asserts that the package carries both SBOM formats (OTS evidence for SbomMark).
+      - name: Assert package SBOMs with FileAssert
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-sbommark-${{ matrix.os }}.trx
+          sbommark
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
