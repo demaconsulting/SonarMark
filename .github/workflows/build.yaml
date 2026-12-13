@@ -350,7 +350,9 @@ jobs:
         with:
           category: "/language:csharp"
           output: artifacts
-          upload: false
+          # Upload to GitHub code scanning in addition to the SARIF artifact. Dependabot runs only get a
+          # read-only token (the upload would fail with HTTP 403), so skip the upload for them.
+          upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
