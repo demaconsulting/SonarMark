@@ -74,6 +74,8 @@ tests:
             min: 1
           text:
             - contains: Build Notes
+            - contains: Dependency Report
+            - contains: DemaConsulting.TestResults
 
   # --- CODE QUALITY ---
 
