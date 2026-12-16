@@ -45,6 +45,7 @@ enableGlobDot: true
 # Project-specific technical terms and tool names
 words:
   - csharpsquid
+  - Cropp
   - Dema
   - DEMA
   - demaconsulting
@@ -54,6 +55,7 @@ words:
   - ncipollo
   - nestings
   - netstandard
+  - nullglob
   - qualitygates
   - qube
   - sarif

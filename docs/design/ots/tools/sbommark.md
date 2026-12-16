@@ -21,16 +21,16 @@ can use them to inventory its dependencies and match them against vulnerability 
 
 ### Integration Pattern
 
-The MSBuild extension is a build-time package reference of the tool project
-(`PrivateAssets="all"`), so it never becomes a dependency of the tool package. The tool project sets
-no SBOM identity or supplier properties: the identity of the SBOM comes from the nuspec of the package,
-and its supplier defaults to the package authors. It sets `SbomMarkConformance` to `ntia-2021`, so
-that `dotnet pack` evaluates the same conformance profile as the CI gate. It also lists `SBM3046` and `SBM3049`
-in `WarningsNotAsErrors`, so that a stale license review stays a visible warning instead of failing the build.
-The shipped third-party packages carry reviewed concluded licenses, stated with `SbomMarkConclude` items in the
-project. The tool is multi-targeted,
-so the package ships one runtime folder per target framework, and every shipped binary is recorded
-under the component that brought it. The project references no sibling projects, so it needs neither
+The MSBuild extension is a build-time package reference of the tool project (`PrivateAssets="all"`), so it never becomes
+a dependency of the tool package. The tool project sets no SBOM identity or supplier properties: the identity of the
+SBOM comes from the nuspec of the package, and its supplier defaults to the package authors. It sets
+`SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate. It
+also lists `SBM3046` and `SBM3049` in `WarningsNotAsErrors`, so that a stale license review stays a visible warning
+instead of failing the build. The shipped third-party packages carry reviewed concluded licenses, stated with
+`SbomMarkConclude` items in the project. The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which
+credits Simon Cropp as the supplier of the source-only Polyfill package, whose nuspec names only the package as its
+author. The tool is multi-targeted, so the package ships one runtime folder per target framework, and every shipped
+binary is recorded under the component that brought it. The project references no sibling projects, so it needs neither
 bundled assets nor a list of published projects.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI

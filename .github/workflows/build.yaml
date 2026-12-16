@@ -683,6 +683,31 @@ jobs:
           echo "=== Build Notes Report ==="
           cat docs/build_notes/generated/build_notes.md
 
+      # SbomMark reports the SBOM embedded in this run's package (windows build, matching this job's OS).
+      - name: Download package for SBOM report
+        uses: actions/download-artifact@v8
+        with:
+          name: packages-windows-latest
+          path: sbom-packages
+
+      - name: Generate SBOM Report with SbomMark
+        shell: bash
+        run: |
+          shopt -s nullglob
+          packages=(sbom-packages/*.nupkg)
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "Expected exactly one .nupkg, found ${#packages[@]}"; exit 1
+          fi
+          dotnet sbommark report "${packages[0]}" \
+            --depth 1 --dependencies all --group license \
+            --output docs/build_notes/generated/sbom.md
+
+      - name: Display SBOM Report
+        shell: bash
+        run: |
+          echo "=== SBOM Report ==="
+          cat docs/build_notes/generated/sbom.md
+
       - name: Publish Tool Versions
         shell: bash
         run: |

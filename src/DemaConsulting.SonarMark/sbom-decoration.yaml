@@ -1,0 +1,5 @@
+---
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Polyfill}
+    supplier: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}

@@ -45,6 +45,8 @@
          Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check'; CI reports the
          BSI TR-03183-2 status separately, for information only. -->
     <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+    <!-- The decoration file credits the author of Polyfill, whose nuspec names only the package. -->
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
 
     <!-- A stale license review (SBM3046, SBM3049) stays a visible warning and does not fail a dependency bump. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
@@ -67,7 +69,7 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.0" PrivateAssets="all" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.1" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>
