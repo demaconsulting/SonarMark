@@ -28,9 +28,9 @@ SBOM comes from the nuspec of the package, and its supplier defaults to the pack
 also lists `SBM3046` and `SBM3049` in `WarningsNotAsErrors`, so that a stale license review stays a visible warning
 instead of failing the build. The shipped third-party packages carry reviewed concluded licenses, stated with
 `SbomMarkConclude` items in the project. The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which
-credits Simon Cropp as the supplier of the source-only Polyfill package, whose nuspec names only the package as its
-author, and records the upstream source repository and a description of the package. The tool is multi-targeted, so the
-package ships one runtime folder per target framework, and every shipped
+credits Simon Cropp as the supplier and manufacturer of the source-only Polyfill package, whose nuspec names only the
+package as its author, and records the upstream source repository and a description of the package. The tool is
+multi-targeted, so the package ships one runtime folder per target framework, and every shipped
 binary is recorded under the component that brought it. The project references no sibling projects, so it needs neither
 bundled assets nor a list of published projects.
 
