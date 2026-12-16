@@ -69,7 +69,7 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.1" PrivateAssets="all" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.2" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>
