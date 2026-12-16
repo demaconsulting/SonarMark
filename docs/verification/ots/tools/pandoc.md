@@ -20,7 +20,8 @@ run for all scenarios constitutes evidence that the requirement is satisfied.
 #### Pandoc_BuildNotesHtml
 
 **Scenario**: FileAssert asserts the build-notes HTML file exists, is non-trivially sized, contains
-a valid HTML title element, and includes expected document content.
+a valid HTML title element, and includes expected document content, including the SBOM section ("Dependency Report"
+and a shipped component).
 
 **Expected**: FileAssert exits 0 for the build-notes HTML document.
 
