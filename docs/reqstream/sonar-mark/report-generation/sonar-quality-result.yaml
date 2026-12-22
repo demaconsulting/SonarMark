@@ -76,3 +76,20 @@ sections:
                   - SonarQualityResult_ToMarkdown_Depth1_ProducesCorrectOutput
                   - SonarQualityResult_ToMarkdown_WarnStatus_ProducesCorrectOutput
                   - SonarQualityResult_ToMarkdown_WithFriendlyNames_UsesFriendlyNames
+
+              - id: SonarMark-Report-EscapeText
+                title: >-
+                  The tool shall write text received from SonarQube/SonarCloud into the report so that it renders
+                  literally as valid Markdown.
+                justification: |
+                  Issue messages, rule keys, file paths, metric names, and other text from the server often
+                  contain characters that Markdown treats as syntax, such as the generic type
+                  `IReadOnlyList<int>`, which renderers parse as an HTML tag and drop. Writing that text so it
+                  renders literally keeps the report faithful to the analysis results and valid in GitHub,
+                  pull request comments, and document pipelines.
+                tests:
+                  - SonarQualityResult_ToMarkdown_IssueMessageWithGenericType_EscapesAngleBrackets
+                  - SonarQualityResult_ToMarkdown_IssueWithSpecialCharacters_EscapesMarkdownCharacters
+                  - SonarQualityResult_ToMarkdown_IssueMessageWithLineBreaks_KeepsIssueOnOneLine
+                  - SonarQualityResult_ToMarkdown_HotSpotWithSpecialCharacters_EscapesMarkdownCharacters
+                  - SonarQualityResult_ToMarkdown_HeaderAndConditionsWithSpecialCharacters_EscapesMarkdownCharacters

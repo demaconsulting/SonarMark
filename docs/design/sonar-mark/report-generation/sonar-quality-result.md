@@ -76,6 +76,33 @@ cleaned by stripping the `{ProjectKey}:` prefix so consumers see relative paths.
 in the conditions table are resolved to display names via `MetricNames`; the raw key is used
 as a fallback when a key is absent.
 
+Every server-supplied value written into the report — `ProjectName`, `QualityGateStatus`, the
+metric name and the status, comparator, threshold, and actual value of each condition, and the
+cleaned component path, severity, type, rule, and message of each issue, and the cleaned
+component path, vulnerability probability, security category, and message of each hot-spot —
+is passed through `EscapeMarkdown` before it is appended. The Markdown that `ToMarkdown` writes
+itself (headings, bold labels, the dashboard autolink, table delimiters, the brackets around the
+rule or category, and the trailing two-space line break) is not escaped. The dashboard URL is
+not passed through `EscapeMarkdown` because backslash escapes are not processed inside an
+autolink; the project key and pull request key in it are already URL-encoded with
+`Uri.EscapeDataString`.
+
+**EscapeMarkdown** (private, static): Makes server-supplied text render literally in inline
+Markdown text.
+
+- *Parameters*: `string? text` — server-supplied text; `null` is treated as empty.
+- *Returns*: `string` — the escaped text, or an empty string for `null` or empty input.
+- *Algorithm*: Prefixes each of the ASCII punctuation characters `\`, `` ` ``, `*`, `_`, `[`,
+  `]`, `<`, `>`, `&`, `#`, `|`, `~`, and `$` with a backslash, and replaces each run of
+  carriage-return and line-feed characters with a single space. These characters can start a
+  backslash escape, code span, emphasis, link, raw HTML or autolink, entity reference, heading,
+  table cell, strikethrough, or math; CommonMark allows any ASCII punctuation to be
+  backslash-escaped, so the rendered text shows the original character. Replacing line breaks
+  keeps each issue, hot-spot, and table row on one line. Other characters, such as `-`, `.`,
+  `:`, and `/`, are kept as-is so paths and rule keys stay readable.
+- *Example*: `IReadOnlyList<int>` is written as `IReadOnlyList\<int\>`, which renders as
+  `IReadOnlyList<int>` instead of being parsed as an HTML tag and dropped.
+
 #### Error Handling
 
 `ToMarkdown` throws `ArgumentOutOfRangeException` when `depth` is outside 1–6. No other

@@ -25,6 +25,8 @@ N/A - standard test environment.
 - Hot-spots are rendered in compiler-style format with blank lines between items.
 - Singular/plural count text is correct for exactly one issue or one hot-spot.
 - The dashboard link of a pull request result carries the URL-encoded `pullRequest` parameter.
+- Markdown-significant characters in server-supplied text are backslash-escaped, line breaks in that
+  text are replaced by a single space, and SonarMark's own Markdown is unchanged.
 
 #### Test Scenarios
 
@@ -103,6 +105,38 @@ the project key prefix, it is included unchanged in the rendered output, confirm
 stripping logic is guarded and does not corrupt paths that lack the expected prefix.
 This scenario is tested by
 `SonarQualityResult_ToMarkdown_ComponentWithoutProjectKeyPrefix_PassesThroughUnchanged`.
+
+**IssueMessageWithGenericTypeEscapesAngleBrackets**: An issue message containing
+`System.Collections.Generic.IReadOnlyList<int>` is written with every angle bracket backslash-escaped
+(`IReadOnlyList\<int\>`) and no raw `<int>` remains, confirming that generic type arguments are not
+parsed as inline HTML tags and dropped by renderers.
+This scenario is tested by
+`SonarQualityResult_ToMarkdown_IssueMessageWithGenericType_EscapesAngleBrackets`.
+
+**IssueWithSpecialCharactersEscapesMarkdownCharacters**: An issue whose component path, rule key, and
+message contain `*`, `_`, `` ` ``, `&`, `[`, `]`, `#`, `|`, `~`, `$`, and `\` is written with each of
+those characters backslash-escaped, while the brackets SonarMark writes around the rule and the trailing
+two-space line break are unchanged.
+This scenario is tested by
+`SonarQualityResult_ToMarkdown_IssueWithSpecialCharacters_EscapesMarkdownCharacters`.
+
+**IssueMessageWithLineBreaksKeepsIssueOnOneLine**: An issue message containing CRLF, LF, and a blank
+line is written on one report line with each run of line breaks replaced by a single space, and the
+would-be heading marker `#` escaped.
+This scenario is tested by `SonarQualityResult_ToMarkdown_IssueMessageWithLineBreaks_KeepsIssueOnOneLine`.
+
+**HotSpotWithSpecialCharactersEscapesMarkdownCharacters**: A hot-spot whose component path,
+vulnerability probability, security category, and message contain special characters (including
+`<script>`) is written with each of them backslash-escaped and no raw `<script>` remains.
+This scenario is tested by
+`SonarQualityResult_ToMarkdown_HotSpotWithSpecialCharacters_EscapesMarkdownCharacters`.
+
+**HeaderAndConditionsWithSpecialCharactersEscapesMarkdownCharacters**: A project name, quality gate
+status, metric name, comparator, threshold, and actual value containing special characters (including
+`|` inside a table cell) are written escaped in the heading, the status line, and the conditions table,
+while the dashboard URL stays URL-encoded and unescaped.
+This scenario is tested by
+`SonarQualityResult_ToMarkdown_HeaderAndConditionsWithSpecialCharacters_EscapesMarkdownCharacters`.
 
 **SonarQualityConditionAllPropertiesCreatesInstance**: A `SonarQualityCondition` constructed with all
 five positional parameters stores each value in the corresponding property, confirming that the companion

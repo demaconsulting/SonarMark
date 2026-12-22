@@ -384,8 +384,8 @@ The issues section shows a count of issues found and lists each issue in compile
 
 Found 3 issues
 
-src/Program.cs(42): MAJOR CODE_SMELL [csharpsquid:S1234] Remove this unused variable
-src/Helper.cs(15): MINOR CODE_SMELL [csharpsquid:S5678] Refactor this method to reduce complexity
+src/Program.cs(42): MAJOR CODE\_SMELL [csharpsquid:S1234] Remove this unused variable
+src/Helper.cs(15): MINOR CODE\_SMELL [csharpsquid:S5678] Refactor this method to reduce complexity
 src/Service.cs(88): MAJOR BUG [csharpsquid:S9012] Fix this potential null reference
 ```
 
@@ -421,6 +421,14 @@ Each hot-spot line includes:
 - **Message**: Description of the security concern
 
 If no security hot-spots are found the section reads `Found no security hot-spots`.
+
+### Text from the Server
+
+Text that comes from the server, such as project names, metric names, file paths, rule keys, and
+messages, is written so that it renders exactly as the server reported it. The characters
+``\ ` * _ [ ] < > & # | ~ $`` are preceded by a backslash, and line breaks are replaced by a
+space. For example, a message that mentions `IReadOnlyList<int>` is written as
+`IReadOnlyList\<int\>` in the file and shows as `IReadOnlyList<int>` when the report is viewed.
 
 ## Self-Validation
 
