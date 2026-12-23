@@ -21,10 +21,10 @@ Vendor test results and published compliance reports are not used; internal OTS 
 The verification evidence of the OTS tools is in `ots/tools/`:
 
 - BuildMark (*buildmark.md*) — build-notes documentation tool
-- CanvasNet (*canvasnet.md*) — diagram and image rendering tool
+- CanvasNet (*canvasnet.md*) — README banner rendering and image comparison tool
 - FileAssert (*fileassert.md*) — document assertion tool
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
-- Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
+- PrintMark (*printmark.md*) — Markdown-to-PDF document compilation tool
 - ReqStream (*reqstream.md*) — requirements traceability tool
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
@@ -33,6 +33,5 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 - SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
 - TextLint (*textlint.md*) — spell-checking tool
 - VersionMark (*versionmark.md*) — tool-version documentation tool
-- WeasyPrint (*weasyprint.md*) — HTML-to-PDF conversion tool
 - xUnit (*xunit.md*) — unit-testing framework
 - YamlLint (*yamllint.md*) — YAML lint and auto-fix tool

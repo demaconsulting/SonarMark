@@ -45,10 +45,10 @@ It is used in two places in the pipeline:
   --strict-unresolved 'docs/sysml2/**/*.sysml'` fails the build if the model contains syntax errors or unresolved
   references.
 - **Render** (`build.yaml`, build-docs job): `dotnet sysml2tools render` renders each declared view
-  to an SVG file in `docs/design/generated/`, immediately before Pandoc compiles the Design
-  document. The rendered SVGs sit alongside the compiled `design.html`, so the design Markdown
-  sources embed bare filenames (for example `![Software Structure](SoftwareStructureView.svg)`)
-  that Pandoc and the browser resolve relative to that directory.
+  to an SVG file in `docs/design/generated/`, immediately before PrintMark compiles the Design
+  document. The design Markdown sources embed bare filenames (for example
+  `![Software Structure](SoftwareStructureView.svg)`) that PrintMark resolves through the
+  `resource-path` of `docs/design/printmark.yaml`, which lists `docs/design/generated/`.
 
 SysML2Tools reads only the local SysML2 model files and writes only local SVG output files; it
 requires no external service or network access, and it has no transitive NuGet dependencies that

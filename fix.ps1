@@ -4,7 +4,8 @@
 #   Applies the available auto-fixers with progress output. A fixer run always exits 0.
 #   Run this after making changes to automatically handle formatting
 #   so agents and developers do not need to respond to lint output.
-#   Handles: dotnet format, LintMark (markdown), YamlLint (YAML).
+#   Handles: dotnet format, LintMark (markdown), YamlLint (YAML), and the README banner
+#   (redraws docs/images/hero.png with docs/images/render-hero.ps1 when it is not current).
 #
 # USAGE:
 #   pwsh ./fix.ps1 -Help                      Print the usage text and exit 0
@@ -67,6 +68,7 @@ Import-Module (Join-Path $PSScriptRoot 'scripts/ProjectScripts.psm1') -Force
 $fixers = [ordered]@{
     yamllint = @{ Skip = 'no YAML files changed' }
     lintmark = @{ Skip = 'no Markdown files changed' }
+    hero     = @{ Skip = 'no README banner files changed' }
     format   = @{ Skip = 'no C# or project files changed' }
 }
 
@@ -209,6 +211,10 @@ if ($Changed) {
 
         # [PROJECT-SPECIFIC] Add input filters for repository-specific fixers here.
 
+        # README banner: the hero SVG, PNG, and embedded files (docs/images/hero*), the script that draws them,
+        # and the tool manifest (it pins CanvasNet)
+        $inputsChanged.hero = Test-AnyMatch $files '^docs/images/(hero|render-hero\.ps1$)|^\.config/dotnet-tools\.json$'
+
         # A change to this script or the shared module changes the selection logic itself, so every selected
         # fixer runs over the whole repository (no input filter could say what it affects)
         if (Test-AnyMatch $files '^(fix\.ps1|scripts/ProjectScripts\.psm1)$') {
@@ -297,6 +303,21 @@ if ($run.lintmark) {
 }
 
 # [PROJECT-SPECIFIC] Add additional auto-fixers here.
+
+# --- README Banner Redraw ---
+# Redraws docs/images/hero.png from docs/images/hero.svg with CanvasNet when the committed PNG is not current.
+# The check runs first so a drawing that differs only within the tolerance (another operating system) does not
+# rewrite the committed PNG.
+if ($run.hero) {
+    Write-Host "Fixing: README banner..."
+    $heroScript = Join-Path $PSScriptRoot 'docs/images/render-hero.ps1'
+    pwsh -NoProfile -File $heroScript -Check > $null 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        pwsh -NoProfile -File $heroScript > $null 2>&1
+    }
+} else {
+    Write-Host "Fixing: README banner... skipped ($($skipReason.hero))"
+}
 
 # --- .NET Auto-Format ---
 if ($run.format) {
