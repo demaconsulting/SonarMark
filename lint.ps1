@@ -66,6 +66,7 @@ $checks = [ordered]@{
     yamllint    = @{ Title = 'YAML';             Skip = 'no YAML files changed' }
     textlint    = @{ Title = 'spelling';         Skip = 'no spell-checked files changed' }
     lintmark    = @{ Title = 'markdown';         Skip = 'no Markdown files changed' }
+    hero        = @{ Title = 'README banner';    Skip = 'no README banner files changed' }
     reqstream   = @{ Title = 'reqstream';        Skip = 'no requirements files changed' }
     versionmark = @{ Title = 'versionmark';      Skip = '.versionmark.yaml not changed' }
     reviewmark  = @{ Title = 'reviewmark';       Skip = 'no reviewed files changed' }
@@ -160,6 +161,9 @@ if ($Changed) {
 
         # [PROJECT-SPECIFIC] Add input filters for repository-specific checks here.
 
+        # README banner: the hero SVG, PNG, and embedded files (docs/images/hero*), and the script that draws them
+        $inputsChanged.hero = $toolManifest -or (Test-AnyMatch $files '^docs/images/(hero|render-hero\.ps1$)')
+
         # A change to this script or the shared module changes the selection logic itself, so every selected
         # check runs over the whole repository (no input filter could say what it affects)
         if (Test-AnyMatch $files '^(lint\.ps1|scripts/ProjectScripts\.psm1)$') {
@@ -246,6 +250,17 @@ if ($run.lintmark) {
 }
 
 # [PROJECT-SPECIFIC] Add additional lint checks here.
+
+# --- README BANNER SECTION ---
+# Checks that the committed README banner (docs/images/hero.png) is current with docs/images/hero.svg by
+# drawing it with CanvasNet and comparing; run fix.ps1 (or docs/images/render-hero.ps1) to redraw it.
+if ($run.hero) {
+    Write-Host "Linting: README banner..."
+    pwsh -NoProfile -File (Join-Path $PSScriptRoot 'docs/images/render-hero.ps1') -Check
+    if ($LASTEXITCODE -ne 0) { $lintError = $true }
+} else {
+    Write-Skipped 'hero'
+}
 
 # --- DOTNET LINTING SECTION ---
 # Runs compliance tools: reqstream, versionmark, reviewmark, sysml2tools.
