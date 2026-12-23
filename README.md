@@ -245,8 +245,8 @@ Example report structure:
 
 Found 2 issues
 
-src/Program.cs(42): MAJOR CODE_SMELL [csharpsquid:S1234] Remove this unused variable
-src/Helper.cs(15): MINOR CODE_SMELL [csharpsquid:S5678] Refactor this method
+src/Program.cs(42): MAJOR CODE\_SMELL [csharpsquid:S1234] Remove this unused variable
+src/Helper.cs(15): MINOR CODE\_SMELL [csharpsquid:S5678] Refactor this method
 
 ## Security Hot-Spots
 

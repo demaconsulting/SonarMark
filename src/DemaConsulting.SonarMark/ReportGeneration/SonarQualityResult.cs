@@ -46,6 +46,21 @@ internal sealed record SonarQualityResult(
     IReadOnlyList<SonarHotSpot> HotSpots)
 {
     /// <summary>
+    ///     ASCII punctuation characters that are backslash-escaped in server-supplied text by
+    ///     <see cref="EscapeMarkdown"/>.
+    /// </summary>
+    /// <remarks>
+    ///     Each character can start Markdown formatting, raw HTML, an entity, or a table cell boundary when it
+    ///     appears in inline text: <c>\</c> (escapes), <c>`</c> (code spans), <c>*</c> and <c>_</c>
+    ///     (emphasis), <c>[</c> and <c>]</c> (links), <c>&lt;</c> and <c>&gt;</c> (inline HTML, automatic
+    ///     links, block quotes), <c>&amp;</c> (entity references), <c>#</c> (headings), <c>|</c> (table cells),
+    ///     <c>~</c> (strikethrough), and <c>$</c> (math on renderers that support it). CommonMark allows any
+    ///     ASCII punctuation to be backslash-escaped, so escaping these is always safe and renders the
+    ///     original character.
+    /// </remarks>
+    private const string MarkdownSpecialCharacters = "\\`*_[]<>&#|~$";
+
+    /// <summary>
     ///     Gets the key of the pull request the result was read for.
     /// </summary>
     /// <remarks>
@@ -59,6 +74,11 @@ internal sealed record SonarQualityResult(
     /// <summary>
     ///     Converts the quality result to markdown format
     /// </summary>
+    /// <remarks>
+    ///     All text supplied by the server (project name, statuses, metric names, condition values, component
+    ///     paths, rule keys, security categories, and messages) is escaped so it renders literally and the
+    ///     report stays valid Markdown.
+    /// </remarks>
     /// <param name="depth">The heading depth level (1-6) for the report title</param>
     /// <returns>Markdown representation of the quality result</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when depth is not between 1 and 6</exception>
@@ -99,7 +119,7 @@ internal sealed record SonarQualityResult(
     private void AppendHeader(System.Text.StringBuilder sb, string heading)
     {
         // Add project name as main heading
-        sb.AppendLine($"{heading} {ProjectName} Sonar Analysis");
+        sb.AppendLine($"{heading} {EscapeMarkdown(ProjectName)} Sonar Analysis");
         sb.AppendLine();
 
         // Add dashboard link, pointing at the pull request when the result is for one (a blank key is ignored)
@@ -113,7 +133,7 @@ internal sealed record SonarQualityResult(
         sb.AppendLine();
 
         // Add quality gate status as text content
-        sb.AppendLine($"**Quality Gate Status:** {QualityGateStatus}");
+        sb.AppendLine($"**Quality Gate Status:** {EscapeMarkdown(QualityGateStatus)}");
         sb.AppendLine();
     }
 
@@ -161,11 +181,12 @@ internal sealed record SonarQualityResult(
             ? friendlyName
             : condition.Metric;
 
-        sb.Append($"| {metricName} ");
-        sb.Append($"| {condition.Status} ");
-        sb.Append($"| {condition.Comparator} ");
-        sb.Append($"| {condition.ErrorThreshold ?? ""} ");
-        sb.AppendLine($"| {condition.ActualValue ?? ""} |");
+        // Escape every server-supplied cell so it cannot break the table or add formatting
+        sb.Append($"| {EscapeMarkdown(metricName)} ");
+        sb.Append($"| {EscapeMarkdown(condition.Status)} ");
+        sb.Append($"| {EscapeMarkdown(condition.Comparator)} ");
+        sb.Append($"| {EscapeMarkdown(condition.ErrorThreshold)} ");
+        sb.AppendLine($"| {EscapeMarkdown(condition.ActualValue)} |");
     }
 
     /// <summary>
@@ -187,9 +208,13 @@ internal sealed record SonarQualityResult(
         {
             foreach (var issue in Issues)
             {
-                var component = CleanComponent(issue.Component);
+                // Escape the server-supplied fields; the brackets around the rule and the trailing
+                // two-space line break are SonarMark's own Markdown and are left as-is
+                var component = EscapeMarkdown(CleanComponent(issue.Component));
                 var lineInfo = issue.Line.HasValue ? $"({issue.Line})" : "";
-                sb.AppendLine($"{component}{lineInfo}: {issue.Severity} {issue.Type} [{issue.Rule}] {issue.Message}  ");
+                sb.AppendLine(
+                    $"{component}{lineInfo}: {EscapeMarkdown(issue.Severity)} {EscapeMarkdown(issue.Type)} " +
+                    $"[{EscapeMarkdown(issue.Rule)}] {EscapeMarkdown(issue.Message)}  ");
             }
 
             sb.AppendLine();
@@ -215,10 +240,13 @@ internal sealed record SonarQualityResult(
         {
             foreach (var hotSpot in HotSpots)
             {
-                var component = CleanComponent(hotSpot.Component);
+                // Escape the server-supplied fields; the brackets around the category and the trailing
+                // two-space line break are SonarMark's own Markdown and are left as-is
+                var component = EscapeMarkdown(CleanComponent(hotSpot.Component));
                 var lineInfo = hotSpot.Line.HasValue ? $"({hotSpot.Line})" : "";
                 sb.AppendLine(
-                    $"{component}{lineInfo}: {hotSpot.VulnerabilityProbability} [{hotSpot.SecurityCategory}] {hotSpot.Message}  ");
+                    $"{component}{lineInfo}: {EscapeMarkdown(hotSpot.VulnerabilityProbability)} " +
+                    $"[{EscapeMarkdown(hotSpot.SecurityCategory)}] {EscapeMarkdown(hotSpot.Message)}  ");
             }
 
             sb.AppendLine();
@@ -258,6 +286,58 @@ internal sealed record SonarQualityResult(
         }
 
         return component;
+    }
+
+    /// <summary>
+    ///     Escapes server-supplied text so it renders literally when inserted into the inline text of the
+    ///     Markdown report.
+    /// </summary>
+    /// <remarks>
+    ///     SonarQube/SonarCloud text such as <c>IReadOnlyList&lt;int&gt;</c> would otherwise be parsed by
+    ///     CommonMark renderers as raw HTML (and dropped), as emphasis, links, entities, or table cell
+    ///     boundaries. Every character in <see cref="MarkdownSpecialCharacters"/> is prefixed with a
+    ///     backslash, and each run of carriage-return and line-feed characters is replaced by a single space
+    ///     so the text cannot end a report line or table row early. All other characters, including
+    ///     punctuation such as <c>-</c>, <c>.</c>, <c>:</c>, and <c>/</c>, are kept as-is for readability.
+    ///     Only the text supplied by the server is escaped; the Markdown that SonarMark writes around it is
+    ///     not. Stateless and thread-safe.
+    /// </remarks>
+    /// <param name="text">Server-supplied text; null is treated as an empty string.</param>
+    /// <returns>The escaped text, or an empty string when <paramref name="text"/> is null or empty.</returns>
+    private static string EscapeMarkdown(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var sb = new System.Text.StringBuilder(text.Length);
+        var previousWasLineBreak = false;
+        foreach (var c in text)
+        {
+            // Collapse each run of line-break characters into a single space to keep the item on one line
+            if (c is '\r' or '\n')
+            {
+                if (!previousWasLineBreak)
+                {
+                    sb.Append(' ');
+                }
+
+                previousWasLineBreak = true;
+                continue;
+            }
+
+            // Backslash-escape characters that would otherwise be interpreted as Markdown or HTML
+            previousWasLineBreak = false;
+            if (MarkdownSpecialCharacters.Contains(c))
+            {
+                sb.Append('\\');
+            }
+
+            sb.Append(c);
+        }
+
+        return sb.ToString();
     }
 }
 

@@ -59,6 +59,10 @@ The report has, in order:
 The section headings are one level deeper than the first heading, at most level 6. File paths are shown without
 the project key prefix, and without (LINE) when the finding has no line.
 
+Text from the server, such as names, file paths, rules, and messages, is written so that it shows exactly as the
+server reported it: Markdown characters such as `*`, `_`, `<`, and `>` are preceded by a backslash, and line breaks
+become spaces. For example, `IReadOnlyList<int>` is written as `IReadOnlyList\<int\>`.
+
 ## Depth
 
 --depth N sets the level of the first heading, so the report can be included in a larger document (example:

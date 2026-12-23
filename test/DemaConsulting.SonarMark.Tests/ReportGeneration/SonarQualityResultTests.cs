@@ -225,9 +225,9 @@ public class SonarQualityResultTests
         // Act
         var markdown = result.ToMarkdown(1);
 
-        // Assert - verify null values are shown as empty in table
+        // Assert - verify null values are shown as empty in table (the metric key's underscore is escaped)
         Assert.Contains("| Metric | Status | Comparator | Threshold | Actual |", markdown);
-        Assert.Contains("| new_coverage | OK | LT |  |  |", markdown);
+        Assert.Contains(@"| new\_coverage | OK | LT |  |  |", markdown);
     }
 
     /// <summary>
@@ -336,7 +336,7 @@ public class SonarQualityResultTests
         // Assert
         Assert.Contains("# Test Project Sonar Analysis", markdown);
         Assert.Contains("**Quality Gate Status:** WARN", markdown);
-        Assert.Contains("| new_coverage | WARN | LT | 80 | 78.5 |", markdown);
+        Assert.Contains(@"| new\_coverage | WARN | LT | 80 | 78.5 |", markdown);
     }
 
     /// <summary>
@@ -371,9 +371,9 @@ public class SonarQualityResultTests
         // Act
         var markdown = result.ToMarkdown(1);
 
-        // Assert - verify friendly name is used when available, key used as fallback
+        // Assert - verify friendly name is used when available, key used as fallback (underscore escaped)
         Assert.Contains("| Coverage on New Code | ERROR | LT | 80 | 75.5 |", markdown);
-        Assert.Contains("| unknown_metric | ERROR | GT | 0 | 5 |", markdown);
+        Assert.Contains(@"| unknown\_metric | ERROR | GT | 0 | 5 |", markdown);
     }
 
     /// <summary>
@@ -405,7 +405,7 @@ public class SonarQualityResultTests
         // Assert - verify compiler-style output and cleaned component paths
         Assert.Contains("Found 2 issues", markdown);
         Assert.Contains("src/File.cs(42): MAJOR BUG [csharpsquid:S1234] Issue message", markdown);
-        Assert.Contains("src/Another.cs: MINOR CODE_SMELL [csharpsquid:S5678] Another issue", markdown);
+        Assert.Contains(@"src/Another.cs: MINOR CODE\_SMELL [csharpsquid:S5678] Another issue", markdown);
         // Verify component paths are cleaned (no "test_project:" prefix in file paths)
         var issuesSection = markdown.Split("## Issues")[1].Split("## Security Hot-Spots")[0];
         Assert.DoesNotContain("test_project:src/", issuesSection);
@@ -512,7 +512,7 @@ public class SonarQualityResultTests
 
         // Assert - verify each issue ends with two spaces immediately before line ending
         Assert.Contains($"src/File1.cs(10): MAJOR BUG [rule1] First issue  {Environment.NewLine}", markdown);
-        Assert.Contains($"src/File2.cs(20): MINOR CODE_SMELL [rule2] Second issue  {Environment.NewLine}", markdown);
+        Assert.Contains($@"src/File2.cs(20): MINOR CODE\_SMELL [rule2] Second issue  {Environment.NewLine}", markdown);
         Assert.Contains($"src/File3.cs(30): CRITICAL VULNERABILITY [rule3] Third issue  {Environment.NewLine}", markdown);
     }
 
@@ -576,6 +576,196 @@ public class SonarQualityResultTests
 
         // Assert - component without prefix is passed through unchanged
         Assert.Contains("external-component: MAJOR BUG [rule:S1234] Some issue", markdown);
+    }
+
+    /// <summary>
+    ///     Test ToMarkdown escapes the angle brackets of a generic type in an issue message so renderers do
+    ///     not drop them as inline HTML tags
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_IssueMessageWithGenericType_EscapesAngleBrackets()
+    {
+        // Arrange - a real SonarQube message whose generic type arguments look like HTML tags
+        IReadOnlyList<SonarIssue> issues =
+        [
+            new(
+                "key1",
+                "csharpsquid:S6608",
+                "MINOR",
+                "test_project:src/Help.cs",
+                12,
+                "Change return type of method 'BuildCodePoints' from " +
+                "'System.Collections.Generic.IReadOnlyList<int>' to " +
+                "'System.Collections.Generic.List<int>' for improved performance",
+                "CODE_SMELL")
+        ];
+
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "test_project",
+            "Test Project",
+            "OK",
+            [],
+            new Dictionary<string, string>(),
+            issues,
+            []);
+
+        // Act
+        var markdown = result.ToMarkdown(1);
+
+        // Assert - every angle bracket is backslash-escaped and no raw tag remains
+        Assert.Contains(
+            @"src/Help.cs(12): MINOR CODE\_SMELL [csharpsquid:S6608] Change return type of method " +
+            @"'BuildCodePoints' from 'System.Collections.Generic.IReadOnlyList\<int\>' to " +
+            @"'System.Collections.Generic.List\<int\>' for improved performance  " + Environment.NewLine,
+            markdown);
+        Assert.DoesNotContain("<int>", markdown);
+    }
+
+    /// <summary>
+    ///     Test ToMarkdown escapes Markdown-significant characters in the fields of an issue
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_IssueWithSpecialCharacters_EscapesMarkdownCharacters()
+    {
+        // Arrange - an issue whose component, rule, and message contain emphasis, code, entity, link,
+        // heading, table, strikethrough, math, and escape characters
+        IReadOnlyList<SonarIssue> issues =
+        [
+            new(
+                "key1",
+                "rule_[x]",
+                "MAJOR",
+                "test_project:src/My_File.cs",
+                7,
+                @"Use *args* or __name__ in `call` & avoid [link](url) #1 a|b ~~old~~ $5 C:\path",
+                "BUG")
+        ];
+
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "test_project",
+            "Test Project",
+            "OK",
+            [],
+            new Dictionary<string, string>(),
+            issues,
+            []);
+
+        // Act
+        var markdown = result.ToMarkdown(1);
+
+        // Assert - each special character is backslash-escaped while SonarMark's own brackets around the
+        // rule and the trailing two-space line break are unchanged
+        Assert.Contains(
+            @"src/My\_File.cs(7): MAJOR BUG [rule\_\[x\]] Use \*args\* or \_\_name\_\_ in \`call\` \& " +
+            @"avoid \[link\](url) \#1 a\|b \~\~old\~\~ \$5 C:\\path  " + Environment.NewLine,
+            markdown);
+    }
+
+    /// <summary>
+    ///     Test ToMarkdown replaces line breaks in an issue message with a single space so each issue stays on
+    ///     one report line
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_IssueMessageWithLineBreaks_KeepsIssueOnOneLine()
+    {
+        // Arrange - a message containing CRLF, LF, and a blank line
+        IReadOnlyList<SonarIssue> issues =
+        [
+            new("key1", "rule1", "MAJOR", "test_project:src/File.cs", 3, "First\r\nSecond\n\n# Third", "BUG")
+        ];
+
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "test_project",
+            "Test Project",
+            "OK",
+            [],
+            new Dictionary<string, string>(),
+            issues,
+            []);
+
+        // Act
+        var markdown = result.ToMarkdown(1);
+
+        // Assert - each run of line breaks becomes one space and the would-be heading marker is escaped
+        Assert.Contains(
+            $@"src/File.cs(3): MAJOR BUG [rule1] First Second \# Third  {Environment.NewLine}",
+            markdown);
+    }
+
+    /// <summary>
+    ///     Test ToMarkdown escapes Markdown-significant characters in the fields of a security hot-spot
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_HotSpotWithSpecialCharacters_EscapesMarkdownCharacters()
+    {
+        // Arrange - a hot-spot whose component, probability, category, and message contain special characters
+        IReadOnlyList<SonarHotSpot> hotSpots =
+        [
+            new(
+                "hs1",
+                "test_project:src/Web_App.cs",
+                9,
+                "Make sure <script> & `eval` usage is safe",
+                "insecure_conf",
+                "HIGH*")
+        ];
+
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "test_project",
+            "Test Project",
+            "OK",
+            [],
+            new Dictionary<string, string>(),
+            [],
+            hotSpots);
+
+        // Act
+        var markdown = result.ToMarkdown(1);
+
+        // Assert - server-supplied text is escaped while SonarMark's own brackets are unchanged
+        Assert.Contains(
+            @"src/Web\_App.cs(9): HIGH\* [insecure\_conf] Make sure \<script\> \& \`eval\` usage is safe  " +
+            Environment.NewLine,
+            markdown);
+        Assert.DoesNotContain("<script>", markdown);
+    }
+
+    /// <summary>
+    ///     Test ToMarkdown escapes Markdown-significant characters in the header and the conditions table
+    /// </summary>
+    [Fact]
+    public void SonarQualityResult_ToMarkdown_HeaderAndConditionsWithSpecialCharacters_EscapesMarkdownCharacters()
+    {
+        // Arrange - a project name, gate status, metric name, and condition values with special characters
+        IReadOnlyList<SonarQualityCondition> conditions = [new("new_metric", "<", "8|0", "7*5", "ERROR_X")];
+
+        var metricNames = new Dictionary<string, string>
+        {
+            { "new_metric", "Bugs | <New> Code" }
+        };
+
+        var result = new SonarQualityResult(
+            "https://sonarcloud.io",
+            "my_project",
+            "C# *Tools* & <More>",
+            "ERROR_X",
+            conditions,
+            metricNames,
+            [],
+            []);
+
+        // Act
+        var markdown = result.ToMarkdown(2);
+
+        // Assert - the heading, status, and every table cell are escaped; the dashboard URL stays URI-escaped
+        Assert.Contains(@"## C\# \*Tools\* \& \<More\> Sonar Analysis" + Environment.NewLine, markdown);
+        Assert.Contains(@"**Quality Gate Status:** ERROR\_X" + Environment.NewLine, markdown);
+        Assert.Contains(@"| Bugs \| \<New\> Code | ERROR\_X | \< | 8\|0 | 7\*5 |", markdown);
+        Assert.Contains("**Dashboard:** <https://sonarcloud.io/dashboard?id=my_project>", markdown);
     }
 
     /// <summary>
