@@ -121,7 +121,8 @@ This scenario is tested by
 **ReturnsQualityGateStatus**: `GetQualityResultByBranchAsync` with a fully configured mock handler
 returns a `SonarQualityResult` whose quality gate status, project name, and metric conditions match the
 canned API responses, confirming the complete happy-path flow.
-This scenario is tested by `SonarQubeClient_GetQualityResultByBranchAsync_ReturnsQualityGateStatus`.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_ValidQualityGateResponse_ReturnsQualityGateStatus`.
 
 **NullServerUrlThrowsArgumentNullException**: Passing `null` as the server URL throws
 `ArgumentNullException`, confirming that null inputs are rejected at the method boundary.
