@@ -46,15 +46,44 @@ sections:
                   - SonarQubeClient_GetQualityResultByBranchAsync_ValidQualityGateResponse_ReturnsQualityGateStatus
 
               - id: SonarMark-Server-MetricNames
-                title: The tool shall retrieve human-readable metric names from SonarQube/SonarCloud.
+                title: >-
+                  The tool shall retrieve the human-readable names of all metrics defined on the
+                  SonarQube/SonarCloud server, reading every page when the server returns them across
+                  multiple pages.
                 justification: |
                   Metric keys returned by the quality gate API (e.g., new_coverage) are internal
                   identifiers not suitable for display in reports. Fetching the metric name dictionary
                   from /api/metrics/search allows the conditions table to show friendly labels (e.g.,
                   Coverage on New Code) without hardcoding a mapping, keeping the tool compatible with
-                  any server configuration or custom metric definitions.
+                  any server configuration or custom metric definitions. The endpoint returns its
+                  results in pages (100 metrics per page by default), and servers define more metrics
+                  than fit on one page; SonarCloud defines over 170. Reading only the first page left
+                  metrics such as new_reliability_rating without a name, so the conditions table showed
+                  the raw key (issue #205); reading every page lets every quality gate condition be
+                  labeled.
                 tests:
                   - SonarQubeClient_GetQualityResultByBranchAsync_ValidMetricsResponse_ReturnsFriendlyMetricNames
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsPaginatedAcrossTwoPages_ReturnsMetricNamesFromAllPages
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageWithoutNames_ContinuesPaging
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsResponseWithoutPaging_ReadsSinglePage
+
+              - id: SonarMark-Server-PagingTermination
+                title: >-
+                  The tool shall stop reading a paginated result when a page is empty, when a page holds
+                  only entries already read, or when the server's paging information is missing, invalid,
+                  or shows no further pages.
+                justification: |
+                  Metric names, issues, and hot-spots are read page by page until the server reports the
+                  last page. A server or proxy that ignores the page parameter, or that reports a bogus
+                  total, would otherwise make the tool request pages without end and never produce a
+                  report. Ending the retrieval on these signs of a misbehaving server keeps the tool
+                  responsive while still reading every page of a well-behaved server.
+                tests:
+                  - SonarQubeClient_GetQualityResultByBranchAsync_EmptyMetricsPageWithLargeTotal_StopsPaging
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsServerIgnoresPageParameter_StopsOnRepeatedPage
+                  - SonarQubeClient_GetQualityResultByBranchAsync_IssuesServerIgnoresPageParameter_StopsOnRepeatedPage
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsNonIntegerTotal_TreatsAsLastPage
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageIndexMissingOrInvalid_TreatsAsLastPage
 
               - id: SonarMark-Server-AuthToken
                 title: When an authentication token is supplied, the HTTP client shall include a Basic Authorization header on all API requests.
@@ -109,3 +138,4 @@ sections:
                   - SonarQubeClient_GetQualityResultByBranchAsync_ErrorBodyWithEmptyReasonPhrase_ReportsServerMessages
                   - SonarQubeClient_GetQualityResultByBranchAsync_NoBodyAndEmptyReasonPhrase_ReportsStatusCodeName
                   - SonarQubeClient_GetQualityResultByBranchAsync_NonJsonBodyWithReasonPhrase_ReportsReasonPhrase
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsSecondPageHttpError_ThrowsInvalidOperationException

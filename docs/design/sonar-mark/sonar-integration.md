@@ -18,7 +18,8 @@ instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client
 - *Type*: In-process .NET internal API.
 - *Role*: Provider — called by `Program.ProcessSonarAnalysis`.
 - *Contract*: Accepts `serverUrl`, `projectKey`, optional `branch`, optional `pullRequest`,
-  and an optional `CancellationToken`. Performs five sequential HTTP API calls and returns a
+  and an optional `CancellationToken`. Reads five API endpoints in sequence, with a variable
+  number of HTTP requests because the metric names, issues, and hot-spots are paginated, and returns a
   `SonarQualityResult` containing the project name, gate status, conditions, metric name
   dictionary, issues list, and hot-spots list; its `PullRequest` is the pull request key, or
   `null` when none was given.
@@ -42,10 +43,12 @@ instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client
 
 1. `Program.ProcessSonarAnalysis` creates a `SonarQubeClient` (or obtains one from
    `context.HttpClientFactory`) and calls `GetQualityResultByBranchAsync`.
-2. `GetQualityResultByBranchAsync` makes five sequential async HTTP calls: project name from
+2. `GetQualityResultByBranchAsync` reads five API endpoints in sequence: project name from
    `/api/components/show`, quality gate status from `/api/qualitygates/project_status`,
-   metric names from `/api/metrics/search`, paginated issues from `/api/issues/search`, and
-   paginated hot-spots from `/api/hotspots/search`. The quality gate, issues, and hot-spots
+   paginated metric names from `/api/metrics/search`, paginated issues from `/api/issues/search`, and
+   paginated hot-spots from `/api/hotspots/search`. The two non-paginated endpoints take one request
+   each, and each paginated endpoint takes one request per page, so the total number of requests
+   varies with the amount of data. The quality gate, issues, and hot-spots
    requests carry the `pullRequest` query parameter when a pull request is given, else the
    `branch` query parameter when a branch is given; the project name and metric names do not
    vary by analysis and are read without either.

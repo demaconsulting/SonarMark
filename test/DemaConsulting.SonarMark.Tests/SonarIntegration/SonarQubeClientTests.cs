@@ -450,6 +450,437 @@ public class SonarQubeClientTests
     }
 
     /// <summary>
+    ///     Test that metric names spanning two pages of the metrics search are all returned, so a metric
+    ///     listed only on the second page gets its friendly name (regression test for issue #205)
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsPaginatedAcrossTwoPages_ReturnsMetricNamesFromAllPages()
+    {
+        // Arrange - build mock handler that serves all required API responses
+        var handler = new MockHttpMessageHandler();
+
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+
+        // Quality gate status response — one condition on a metric listed only on metrics page 2
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"ERROR","conditions":[{"metricKey":"new_reliability_rating","comparator":"GT","errorThreshold":"1","actualValue":"3","status":"ERROR"}]}}
+            """));
+
+        // Metrics page 1 - top-level paging fields indicate 2 metrics at 1 per page
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":2,"p":1,"ps":1}
+            """));
+
+        // Metrics page 2 - last page, holding the metric used by the quality gate condition
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"new_reliability_rating","name":"Reliability Rating on New Code"}],"total":2,"p":2,"ps":1}
+            """));
+
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which internally paginates metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - names from both pages are present, including the page-2 metric of the condition
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+        Assert.Equal("Reliability Rating on New Code", result.MetricNames["new_reliability_rating"]);
+
+        // Assert - both metrics pages were requested with the largest page size and ascending page numbers
+        var metricsRequests = handler.CapturedRequests
+            .Where(r => r != null && r.AbsolutePath.Contains("/api/metrics/search", StringComparison.Ordinal))
+            .Select(r => r!)
+            .ToList();
+        Assert.Equal(2, metricsRequests.Count);
+        Assert.Equal("500", GetQueryValue(metricsRequests[0], "ps"));
+        Assert.Equal("1", GetQueryValue(metricsRequests[0], "p"));
+        Assert.Equal("500", GetQueryValue(metricsRequests[1], "ps"));
+        Assert.Equal("2", GetQueryValue(metricsRequests[1], "p"));
+    }
+
+    /// <summary>
+    ///     Test that a metrics response without paging fields is treated as the only page
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsResponseWithoutPaging_ReadsSinglePage()
+    {
+        // Arrange - build mock handler that serves all required API responses
+        var handler = new MockHttpMessageHandler();
+
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+
+        // Quality gate status response — no conditions
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+
+        // Metrics search — one metric and no total, p, or ps fields
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}]}
+            """));
+
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which reads the metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - the single page was read once and its metric name returned
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+        Assert.Single(
+            handler.CapturedRequests,
+            r => r != null && r.AbsolutePath.Contains("/api/metrics/search", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that an empty metrics page stops paging even when the total claims more metrics remain
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_EmptyMetricsPageWithLargeTotal_StopsPaging()
+    {
+        // Arrange - build mock handler that serves all required API responses
+        var handler = new MockHttpMessageHandler();
+
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+
+        // Quality gate status response — no conditions
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+
+        // Metrics search — an empty page whose total claims many more pages
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[],"total":1000,"p":1,"ps":1}
+            """));
+
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which reads the metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - only one metrics request was made and no names were returned
+        Assert.Empty(result.MetricNames);
+        Assert.Single(
+            handler.CapturedRequests,
+            r => r != null && r.AbsolutePath.Contains("/api/metrics/search", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a metrics page holding only entries without a key or name still continues to the next page
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageWithoutNames_ContinuesPaging()
+    {
+        // Arrange - project and quality gate responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+
+        // Metrics page 1 - two entries, one without a name and one without a key
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"no_name"},{"name":"No Key"}],"total":3,"p":1,"ps":2}
+            """));
+
+        // Metrics page 2 - last page, with a complete entry
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":3,"p":2,"ps":2}
+            """));
+
+        EnqueueEmptyIssuesAndHotSpotsResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which internally paginates metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - page 2 was read and only the complete entry was returned
+        Assert.Equal(2, CountRequests(handler, "/api/metrics/search"));
+        Assert.Single(result.MetricNames);
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+    }
+
+    /// <summary>
+    ///     Test that paging of metrics stops when a server ignores the page parameter and repeats the first page
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsServerIgnoresPageParameter_StopsOnRepeatedPage()
+    {
+        // Arrange - project and quality gate responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+
+        // Metrics - the same first page served for both requests, claiming 1000 metrics at one per page
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":1000,"p":1,"ps":1}
+            """));
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":1000,"p":1,"ps":1}
+            """));
+
+        EnqueueEmptyIssuesAndHotSpotsResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which internally paginates metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - paging stopped after the repeated page and the metric name was kept once
+        Assert.Equal(2, CountRequests(handler, "/api/metrics/search"));
+        Assert.Single(result.MetricNames);
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+    }
+
+    /// <summary>
+    ///     Test that paging of issues stops when a server ignores the page parameter and repeats the first page
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_IssuesServerIgnoresPageParameter_StopsOnRepeatedPage()
+    {
+        // Arrange - project, quality gate, and metrics responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[]}
+            """));
+
+        // Issues - the same first page served for both requests, claiming 1000 issues at one per page
+        handler.EnqueueResponse(OkJson("""
+            {
+              "paging":{"pageIndex":1,"pageSize":1,"total":1000},
+              "issues":[
+                {"key":"issue-1","rule":"rule-1","severity":"MAJOR","component":"comp","message":"Issue One","type":"BUG"}
+              ]
+            }
+            """));
+        handler.EnqueueResponse(OkJson("""
+            {
+              "paging":{"pageIndex":1,"pageSize":1,"total":1000},
+              "issues":[
+                {"key":"issue-1","rule":"rule-1","severity":"MAJOR","component":"comp","message":"Issue One","type":"BUG"}
+              ]
+            }
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which internally paginates issues
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - paging stopped after the repeated page and the issue was kept once
+        Assert.Equal(2, CountRequests(handler, "/api/issues/search"));
+        Assert.Single(result.Issues);
+        Assert.Equal("issue-1", result.Issues[0].Key);
+    }
+
+    /// <summary>
+    ///     Test that a metrics total that is not a 32-bit integer is treated as the last page rather than an error
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsNonIntegerTotal_TreatsAsLastPage()
+    {
+        // Arrange - project and quality gate responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+
+        // Metrics - a total too large for a 32-bit integer
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":1e10,"p":1,"ps":1}
+            """));
+
+        EnqueueEmptyIssuesAndHotSpotsResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which reads the metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - one metrics request was made and its metric name returned
+        Assert.Equal(1, CountRequests(handler, "/api/metrics/search"));
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+    }
+
+    /// <summary>
+    ///     Test that a metrics response whose page index <c>p</c> is missing or not an integer is treated as
+    ///     the last page, even when <c>total</c> and <c>ps</c> indicate more pages
+    /// </summary>
+    /// <param name="pagingFields">Top-level paging fields of the metrics response.</param>
+    [Theory]
+    [InlineData("\"total\":2,\"ps\":1")]
+    [InlineData("\"total\":2,\"p\":\"1\",\"ps\":1")]
+    [InlineData("\"total\":2,\"p\":1.5,\"ps\":1")]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageIndexMissingOrInvalid_TreatsAsLastPage(
+        string pagingFields)
+    {
+        // Arrange - project and quality gate responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+
+        // Metrics - total and ps indicate a second page, but p is missing or invalid
+        handler.EnqueueResponse(OkJson(
+            $$"""{"metrics":[{"key":"coverage","name":"Coverage"}],{{pagingFields}}}"""));
+
+        EnqueueEmptyIssuesAndHotSpotsResponses(handler);
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result which reads the metric names
+        var result = await client.GetQualityResultByBranchAsync(
+            "https://sonar.example.com",
+            "my-project",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert - one metrics request was made and its metric name returned
+        Assert.Equal(1, CountRequests(handler, "/api/metrics/search"));
+        Assert.Equal("Coverage", result.MetricNames["coverage"]);
+    }
+
+    /// <summary>
+    ///     Test that an HTTP error on the second metrics page surfaces as the standard HTTP error
+    /// </summary>
+    [Fact]
+    public async Task SonarQubeClient_GetQualityResultByBranchAsync_MetricsSecondPageHttpError_ThrowsInvalidOperationException()
+    {
+        // Arrange - project and quality gate responses
+        var handler = new MockHttpMessageHandler();
+        EnqueueProjectAndQualityGateResponses(handler);
+
+        // Metrics page 1 - paging fields indicate a second page
+        handler.EnqueueResponse(OkJson("""
+            {"metrics":[{"key":"coverage","name":"Coverage"}],"total":2,"p":1,"ps":1}
+            """));
+
+        // Metrics page 2 - server error without a body
+        handler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+        {
+            ReasonPhrase = "Internal Server Error"
+        });
+
+        using var httpClient = new HttpClient(handler);
+        using var client = new SonarQubeClient(httpClient, false);
+
+        // Act - fetch quality result and capture the exception
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await client.GetQualityResultByBranchAsync(
+                "https://sonar.example.com",
+                "my-project",
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        // Assert - the error is the standard HTTP error message for the failed page
+        Assert.Equal("HTTP 500 error from server: Internal Server Error", ex.Message);
+        Assert.Equal(2, CountRequests(handler, "/api/metrics/search"));
+    }
+
+    /// <summary>
+    ///     Queues the project-name and quality gate responses that precede the metrics requests.
+    /// </summary>
+    /// <param name="handler">Mock handler to queue the responses on.</param>
+    private static void EnqueueProjectAndQualityGateResponses(MockHttpMessageHandler handler)
+    {
+        // Component show response
+        handler.EnqueueResponse(OkJson("""
+            {"component":{"key":"my-project","name":"My Project"}}
+            """));
+
+        // Quality gate status response — no conditions
+        handler.EnqueueResponse(OkJson("""
+            {"projectStatus":{"status":"OK","conditions":[]}}
+            """));
+    }
+
+    /// <summary>
+    ///     Queues empty issues and hot-spots responses that follow the metrics requests.
+    /// </summary>
+    /// <param name="handler">Mock handler to queue the responses on.</param>
+    private static void EnqueueEmptyIssuesAndHotSpotsResponses(MockHttpMessageHandler handler)
+    {
+        // Issues — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"issues":[]}
+            """));
+
+        // Hot-spots — none
+        handler.EnqueueResponse(OkJson("""
+            {"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[]}
+            """));
+    }
+
+    /// <summary>
+    ///     Counts the captured requests sent to an endpoint.
+    /// </summary>
+    /// <param name="handler">Mock handler that captured the requests.</param>
+    /// <param name="pathFragment">Part of the endpoint path to look for.</param>
+    /// <returns>Number of captured requests whose path contains <paramref name="pathFragment"/>.</returns>
+    private static int CountRequests(MockHttpMessageHandler handler, string pathFragment) =>
+        handler.CapturedRequests.Count(
+            r => r != null && r.AbsolutePath.Contains(pathFragment, StringComparison.Ordinal));
+
+    /// <summary>
     ///     Creates an <see cref="HttpResponseMessage"/> with HTTP 200 OK and JSON body content.
     /// </summary>
     /// <param name="json">JSON string to use as response body.</param>

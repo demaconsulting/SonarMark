@@ -21,6 +21,10 @@ N/A - standard test environment.
   them, else the reason phrase, else the status code name; a non-JSON body never hides the HTTP
   error.
 - Issue and hot-spot pagination accumulates results across all pages into a single list.
+- Metric names are read from every page of the metrics search, using the top-level `total`, `p`,
+  and `ps` fields, including pages whose entries lack a key or name.
+- Paging of every endpoint stops on an empty page, on a page that only repeats earlier entries, and
+  on missing or non-integer paging fields, so a misbehaving server cannot make it loop forever.
 - A provided token produces a Base64-encoded Basic Authorization header; no token produces no
   Authorization header.
 - A pull request is sent, URL-encoded, as the `pullRequest` query parameter in place of `branch` on
@@ -90,10 +94,77 @@ returns results across two pages, the client accumulates all items into a single
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_HotSpotsPaginatedAcrossTwoPages_AccumulatesAllHotSpots`.
 
-**ReturnsQualityGateStatus**: `GetQualityResultByBranchAsync` with a fully configured mock handler
-returns a `SonarQualityResult` whose quality gate status, project name, and metric conditions match the
-canned API responses, confirming the complete happy-path flow.
-This scenario is tested by `SonarQubeClient_GetQualityResultByBranchAsync_ReturnsQualityGateStatus`.
+**ValidMetricsResponseReturnsFriendlyMetricNames**: When the mock `/api/metrics/search` endpoint
+returns a metric with a key and a name, the returned `SonarQualityResult` maps the key to the name in
+`MetricNames`, confirming that metric names are parsed from the response.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_ValidMetricsResponse_ReturnsFriendlyMetricNames`.
+
+**MetricsPaginatedAcrossTwoPagesReturnsMetricNamesFromAllPages**: When the mock `/api/metrics/search`
+endpoint reports `total` 2 and `ps` 1, and the metric `new_reliability_rating` of a quality gate
+condition is listed only on page 2, `MetricNames` holds the names from both pages, and the two
+metrics requests carry `ps=500` with `p=1` and `p=2`, confirming that every page is read (the
+regression of issue #205).
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsPaginatedAcrossTwoPages_ReturnsMetricNamesFromAllPages`.
+
+**MetricsResponseWithoutPagingReadsSinglePage**: When the metrics response has no `total`, `p`, or
+`ps` fields, exactly one metrics request is made and its metric name is returned, confirming that a
+response without paging fields is treated as the only page.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsResponseWithoutPaging_ReadsSinglePage`.
+
+**EmptyMetricsPageWithLargeTotalStopsPaging**: When the first metrics page is empty but its `total`
+claims 1000 metrics at one per page, exactly one metrics request is made and `MetricNames` is empty,
+confirming that an empty page ends the retrieval so a misbehaving server cannot cause an endless loop.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_EmptyMetricsPageWithLargeTotal_StopsPaging`.
+
+**MetricsPageWithoutNamesContinuesPaging**: When metrics page 1 holds only an entry without a name
+and an entry without a key, and the paging fields show a second page, the client still requests
+page 2 and returns only its complete entry, confirming that unusable entries neither stop paging nor
+appear in `MetricNames`.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageWithoutNames_ContinuesPaging`.
+
+**MetricsServerIgnoresPageParameterStopsOnRepeatedPage**: When the metrics endpoint returns the same
+first page (claiming 1000 metrics at one per page) for every request, exactly two metrics requests
+are made and the metric name is returned once, confirming that a page repeating earlier entries ends
+paging.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsServerIgnoresPageParameter_StopsOnRepeatedPage`.
+
+**IssuesServerIgnoresPageParameterStopsOnRepeatedPage**: When the issues endpoint returns the same
+first page (with `paging.pageIndex` 1 and a total of 1000 at one per page) for every request,
+exactly two issues requests are made and the issue is returned once, confirming that the shared
+paging loop guards the `paging`-object endpoints as well.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_IssuesServerIgnoresPageParameter_StopsOnRepeatedPage`.
+
+**MetricsNonIntegerTotalTreatsAsLastPage**: When the metrics `total` is `1e10`, which is not a 32-bit
+integer, no exception is raised, exactly one metrics request is made, and its metric name is
+returned, confirming that invalid paging fields end paging.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsNonIntegerTotal_TreatsAsLastPage`.
+
+**MetricsPageIndexMissingOrInvalidTreatsAsLastPage**: When a metrics response has `total` 2 and `ps`
+1 but its `p` is missing, the string `"1"`, or `1.5`, exactly one metrics request is made and its
+metric name is returned, confirming that a missing or invalid page index ends paging.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsPageIndexMissingOrInvalid_TreatsAsLastPage`.
+
+**MetricsSecondPageHttpErrorThrowsInvalidOperationException**: When metrics page 1 indicates a second
+page and the page 2 request returns HTTP 500 with the reason phrase `Internal Server Error`, the
+client throws `InvalidOperationException` with the message
+`HTTP 500 error from server: Internal Server Error`, confirming that a failure on a later page is
+reported like any other HTTP error.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsSecondPageHttpError_ThrowsInvalidOperationException`.
+
+**ValidQualityGateResponseReturnsQualityGateStatus**: `GetQualityResultByBranchAsync` with a fully configured mock
+handler returns a `SonarQualityResult` whose quality gate status, project name, and metric conditions match the canned
+API responses, confirming the complete happy-path flow. This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_ValidQualityGateResponse_ReturnsQualityGateStatus`.
 
 **NullServerUrlThrowsArgumentNullException**: Passing `null` as the server URL throws
 `ArgumentNullException`, confirming that null inputs are rejected at the method boundary.
