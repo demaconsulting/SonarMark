@@ -21,14 +21,24 @@ artifact by one tool.
   warnings, and PDF/A findings into errors that fail the compilation
 - PDF/A-3u output with a tagged PDF/UA structure
 - Native drawing of diagrams (Mermaid) and SVG pictures, including the SVG views that SysML2Tools renders
+- Built-in self-validation suite (`--validate --results`)
 
 ### Integration Pattern
 
 PrintMark is consumed as a dotnet tool restored from the tool manifest. Each documentation collection
 (build notes, code quality, review plan, review report, design, verification, user guide, requirements,
 and trace matrix) has a `printmark.yaml` project file; the build-docs job compiles each one in its own step
-with `dotnet printmark --project docs/{collection}/printmark.yaml --strict` and writes the PDF into
-`docs/generated/`. Paths in a project file are relative to the folder of the project file. The build does
-not run the self-validation of PrintMark as evidence; the output is validated by FileAssert assertions on
-the generated PDF instead, so a successful FileAssert step is the integration evidence. Each invocation is a
-single process call with no persistent state.
+with:
+
+```bash
+dotnet printmark --project docs/{collection}/printmark.yaml --strict \
+  --meta version=<version> --meta date=<yyyy-MM-dd> \
+  --output "docs/generated/SonarMark {Document}.pdf"
+```
+
+The output file name is given on the command line because the project files do not set `output`, and the
+version and date of the build are given as metadata overrides. Paths in a project file are relative to the
+folder of the project file. Tool qualification evidence is produced in the CI build-docs job, before the first
+document is compiled, by `dotnet printmark --validate --results artifacts/printmark-self-validation.trx`; the
+FileAssert assertions on each generated PDF add the evidence that the documents of this repository were
+compiled. Each invocation is a single process call with no persistent state.

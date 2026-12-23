@@ -4,25 +4,27 @@ This document provides the verification evidence for the `FileAssert` OTS softwa
 
 ### Required Functionality
 
-DemaConsulting.FileAssert validates the PDF documents produced during the build, asserting that
-each document exists, has a non-trivial size, is structurally valid, and contains expected content.
-It provides OTS evidence for PrintMark and independently confirms file assertion is
-functioning. Self-validation proves the tool itself is operational before ReqStream consumes the
+DemaConsulting.FileAssert validates the generated documents and build outputs (PDF, SVG, text, and package
+archives): it asserts that each expected file exists and checks its content - the metadata, minimum page
+count, and text of each PDF, the size and XML structure of each SVG view, the text of the SonarScanner
+report-task file, and the SBOM entries of the package. It provides OTS evidence for PrintMark, SonarScanner,
+SbomMark, and SysML2Tools. Self-validation proves the tool itself is operational before ReqStream consumes the
 results.
 
 ### Verification Approach
 
-FileAssert is verified by two complementary layers of evidence. First, the CI pipeline runs
-`fileassert --validate --results artifacts/fileassert-self-validation.trx` after all documents
-have been generated, exercising FileAssert's built-in self-validation suite and recording
-functional test results for ReqStream.
+FileAssert is verified by two complementary layers of evidence. First, the CI build-docs job runs
+`dotnet fileassert --validate --results artifacts/fileassert-self-validation.trx` after the Build Notes
+through User Guide documents have been generated and before ReqStream runs, exercising FileAssert's built-in
+self-validation suite and recording functional test results for ReqStream.
 
-Second, FileAssert is used throughout the pipeline to validate every generated document before
-ReqStream runs — Build Notes, Code Quality, Review Plan, Review Report, Design, Verification,
-and User Guide. If FileAssert were non-functional, these validation steps would fail or produce
-incorrect results, causing `reqstream --enforce` to report missing test coverage and fail the
-build. A passing CI build therefore constitutes transitive evidence that FileAssert correctly
-asserted document content at each stage of the pipeline.
+Second, FileAssert is used throughout the pipeline to validate build outputs and generated documents before
+ReqStream runs: the SonarScanner report-task file and the package SBOMs in the build job, and the Build Notes,
+Code Quality, Review Plan, Review Report, Design, Verification, and User Guide PDFs and the SVG design views in
+the build-docs job. If FileAssert were non-functional, these validation steps would fail or produce incorrect
+results, causing `reqstream --enforce` to report missing test coverage and fail the build. A passing CI build
+therefore constitutes transitive evidence that FileAssert correctly asserted the outputs at each stage of the
+pipeline.
 
 ### Test Scenarios
 
@@ -41,5 +43,32 @@ assert file existence.
 to verify file text content.
 
 **Expected**: Passes when the specified content is present.
+
+**Requirement coverage**: `SonarMark-OTS-FileAssert`.
+
+#### FileAssert_Pdf
+
+**Scenario**: FileAssert self-validation exercises a test configuration using PDF metadata, page-count, and
+page-text assertions.
+
+**Expected**: Passes when the PDF carries the expected metadata, pages, and text.
+
+**Requirement coverage**: `SonarMark-OTS-FileAssert`.
+
+#### FileAssert_Xml
+
+**Scenario**: FileAssert self-validation exercises a test configuration using an XPath query to count XML
+elements.
+
+**Expected**: Passes when the query matches the expected number of elements.
+
+**Requirement coverage**: `SonarMark-OTS-FileAssert`.
+
+#### FileAssert_Zip
+
+**Scenario**: FileAssert self-validation exercises a test configuration using assertions on the entries of a
+zip archive.
+
+**Expected**: Passes when the archive contains the expected entries with the expected content.
 
 **Requirement coverage**: `SonarMark-OTS-FileAssert`.

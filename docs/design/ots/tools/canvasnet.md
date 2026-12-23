@@ -21,7 +21,14 @@ not a part of the document pipeline.
 
 CanvasNet is installed as a `dotnet` tool via the `dotnet-tools.json` manifest. `docs/images/render-hero.ps1`
 runs `dotnet canvasnet render` to draw the banner, and with `-Check` runs `dotnet canvasnet compare` to check
-that the committed banner is current; `lint.ps1` runs the check, which fails when the committed `hero.png` is
-missing or differs from a fresh drawing of `hero.svg`. Tool qualification evidence is produced in the CI
-build-docs job by `dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx`. Each
-invocation is a single process call with no persistent state.
+that the committed banner is current. Two project scripts call it:
+
+- `lint.ps1` runs the check, which fails when the committed `hero.png` is missing or differs from a fresh
+  drawing of `hero.svg`.
+- `fix.ps1` runs the check and, when it fails, redraws `hero.png` from `hero.svg`. Running the check first
+  keeps a drawing that differs only within the tolerance (for example on another operating system) from
+  rewriting the committed PNG.
+
+Tool qualification evidence is produced in the CI build-docs job by
+`dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx`. Each invocation is a single
+process call with no persistent state.

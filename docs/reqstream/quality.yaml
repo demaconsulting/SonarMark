@@ -118,16 +118,33 @@ sections:
           as part of the release pipeline, and each generated document must be
           validated to confirm it exists, is well-formed, and contains the expected
           content, so that a broken compilation step cannot silently ship incomplete
-          or corrupt compliance documentation. The README banner drawn from its SVG
-          source must also be kept current.
+          or corrupt compliance documentation.
           This requirement is satisfied by its children: it is a non-atomic (grouping)
           requirement, and verification evidence is carried by each atomic child
           requirement's tests.
         tags: [quality]
         children:
           - SonarMark-OTS-PrintMark
+          - SonarMark-OTS-PrintMark-Diagrams
           - SonarMark-OTS-FileAssert
-          - SonarMark-OTS-CanvasNet
+
+      - id: SonarMark-Quality-ReadmeBanner
+        title: >-
+          The README banner image shall be checked on every CI run to be current with
+          its source drawing, with a stale image redrawn automatically.
+        justification: |
+          The README is the first page that visitors of the repository see, and its
+          banner image is drawn from a source drawing kept beside it. An image
+          that is not redrawn after its source changes misrepresents the project, so
+          the merge gate must detect a stale image, and the automatic fixers must
+          redraw it so that only a deliberate change of the source reaches review.
+          This requirement is satisfied by its children: it is a non-atomic (grouping)
+          requirement, and verification evidence is carried by each atomic child
+          requirement's tests.
+        tags: [quality]
+        children:
+          - SonarMark-OTS-CanvasNet-Render
+          - SonarMark-OTS-CanvasNet-Compare
 
       - id: SonarMark-Quality-TestInfrastructure
         title: >-

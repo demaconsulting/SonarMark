@@ -20,21 +20,13 @@ work on the real banner and that the committed banner is current.
 
 ### Test Scenarios
 
-#### CanvasNetTool_RenderSvg
-
-**Scenario**: Self-validation renders a drawing to SVG.
-
-**Expected**: A well-formed SVG file is written and the tool exits 0.
-
-**Requirement coverage**: `SonarMark-OTS-CanvasNet`.
-
 #### CanvasNetTool_RenderPng
 
 **Scenario**: Self-validation renders an SVG drawing to PNG.
 
 **Expected**: A PNG file of the requested size is written and the tool exits 0.
 
-**Requirement coverage**: `SonarMark-OTS-CanvasNet`.
+**Requirement coverage**: `SonarMark-OTS-CanvasNet-Render`.
 
 #### CanvasNetTool_Compare
 
@@ -42,4 +34,4 @@ work on the real banner and that the committed banner is current.
 
 **Expected**: Identical images pass and differing images are reported with a non-zero exit code.
 
-**Requirement coverage**: `SonarMark-OTS-CanvasNet`.
+**Requirement coverage**: `SonarMark-OTS-CanvasNet-Compare`.

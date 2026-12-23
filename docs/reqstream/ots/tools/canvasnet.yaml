@@ -8,17 +8,24 @@ sections:
     sections:
       - title: CanvasNet Requirements
         requirements:
-          - id: SonarMark-OTS-CanvasNet
-            title: CanvasNet shall render SVG drawings to PNG images and compare images.
+          - id: SonarMark-OTS-CanvasNet-Render
+            title: CanvasNet shall render SVG drawings to PNG images.
             justification: |
               'docs/images/render-hero.ps1' draws the README banner (docs/images/hero.png) from its SVG
-              source (docs/images/hero.svg) with 'canvasnet render', and checks that the committed PNG is
-              current with 'canvasnet compare'. A broken renderer would leave the README banner stale or
-              wrong, and a broken comparison would hide a stale banner. The documents of the repository
-              are compiled by PrintMark, which draws their diagrams itself and is covered by its own
-              requirement.
+              source (docs/images/hero.svg) with 'canvasnet render'. A broken renderer would leave the
+              README banner stale or wrong.
             tags: [ots]
             tests:
-              - CanvasNetTool_RenderSvg
               - CanvasNetTool_RenderPng
+
+          - id: SonarMark-OTS-CanvasNet-Compare
+            title: >-
+              CanvasNet shall compare two images against difference thresholds and exit with a non-zero
+              code when they differ beyond the thresholds.
+            justification: |
+              'docs/images/render-hero.ps1 -Check', run by lint.ps1 and fix.ps1, checks that the committed
+              README banner is current with 'canvasnet compare'. A broken comparison would hide a stale
+              banner.
+            tags: [ots]
+            tests:
               - CanvasNetTool_Compare

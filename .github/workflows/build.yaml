@@ -634,8 +634,8 @@ jobs:
         run: mkdir -p docs/generated
 
       # === CANVASNET SELF-VALIDATION ===
-      # CanvasNet draws the diagrams and pictures of the repository (PrintMark embeds it as a library to
-      # draw the documents), so its self-validation runs before the first document is compiled.
+      # CanvasNet draws the README banner (docs/images/render-hero.ps1, run by lint.ps1 and fix.ps1); it is not
+      # part of the document pipeline. Its self-validation runs here as the OTS evidence for that tool.
       # Downstream projects: Add any additional diagram tool self-validation steps here.
 
       - name: Run CanvasNet self-validation
@@ -643,6 +643,17 @@ jobs:
           dotnet canvasnet
           --validate
           --results artifacts/canvasnet-self-validation.trx
+
+      # === PRINTMARK SELF-VALIDATION ===
+      # PrintMark compiles every document, so its self-validation runs before the first document is compiled.
+      # The FileAssert assertions on each generated PDF add the evidence for the documents of this repository.
+
+      - name: Run PrintMark self-validation
+        run: >
+          dotnet printmark
+          --validate
+          --results artifacts/printmark-self-validation.trx
+
       # === COMPILE BUILD NOTES ===
       # This section generates the Build Notes document. BuildMark and VersionMark self-validations
       # run here to co-locate their evidence with the document that depends on their output.
