@@ -50,6 +50,11 @@ Creates a `TemporaryDirectory`, builds CLI arguments (`--silent`, `--log`, `--se
 calls `Program.Run`, reads log and report files, invokes the `validator` function, and
 records `Passed` or `Failed`. Catches any unexpected exception via `HandleTestException`.
 
+The mock HTTP handler serves canned responses for each endpoint. It serves the metrics search as
+two pages of one metric each, with the name of the `new_bugs` quality gate condition only on page
+2, and `RunMarkdownReportGenerationTest` requires the report to show the friendly names of both
+conditions, so self-validation confirms that metric names are read across pages.
+
 **WriteResultsFile**: Serializes test results to a TRX or JUnit XML file.
 
 - *Parameters*: `Context context`; `TestResults testResults`.

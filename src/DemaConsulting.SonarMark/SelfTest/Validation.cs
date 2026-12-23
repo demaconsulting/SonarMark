@@ -262,6 +262,8 @@ internal static class Validation
 
                 if (reportContent.Contains("Mock SonarMark Project") &&
                     reportContent.Contains("**Quality Gate Status:** ERROR") &&
+                    reportContent.Contains("Coverage on New Code") &&
+                    reportContent.Contains("New Bugs") &&
                     reportContent.Contains("Found 2 issues") &&
                     reportContent.Contains("Found 1 security hot-spot"))
                 {
@@ -590,23 +592,37 @@ internal static class Validation
                 });
             }
 
-            // Mock metrics response
+            // Mock metrics response, served as two pages of one metric each so that validation
+            // exercises metric-name paging (the condition on new_bugs is named only on page 2)
             if (requestUri.Contains("/api/metrics/search"))
             {
-                var json = """
-                    {
-                        "metrics": [
-                            {
-                                "key": "new_coverage",
-                                "name": "Coverage on New Code"
-                            },
-                            {
-                                "key": "new_bugs",
-                                "name": "New Bugs"
-                            }
-                        ]
-                    }
-                    """;
+                var json = requestUri.Contains("&p=2")
+                    ? """
+                        {
+                            "metrics": [
+                                {
+                                    "key": "new_bugs",
+                                    "name": "New Bugs"
+                                }
+                            ],
+                            "total": 2,
+                            "p": 2,
+                            "ps": 1
+                        }
+                        """
+                    : """
+                        {
+                            "metrics": [
+                                {
+                                    "key": "new_coverage",
+                                    "name": "Coverage on New Code"
+                                }
+                            ],
+                            "total": 2,
+                            "p": 1,
+                            "ps": 1
+                        }
+                        """;
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(json, Encoding.UTF8, JsonContentType)

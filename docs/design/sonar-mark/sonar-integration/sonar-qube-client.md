@@ -16,6 +16,9 @@ pull request, and assembles them into a `SonarQualityResult` instance.
 **_ownsHttpClient**: `bool` — when `true`, `Dispose` releases `_httpClient`; when `false`
 (test injection path), the caller retains ownership and `Dispose` is a no-op for the client.
 
+**MetricsPageSize**: `const int` (500) — page size requested from the metrics search, the
+largest the server accepts.
+
 **Thread Safety**: `SonarQubeClient` is safe for concurrent calls to
 `GetQualityResultByBranchAsync` on the same instance. `HttpClient` supports concurrent HTTP
 requests, and all shared fields are read-only after construction. `Dispose` must not be called
@@ -66,14 +69,25 @@ non-2xx response or when the `component.name` property is absent in the JSON.
 Calls `/api/qualitygates/project_status?projectKey={projectKey}` with the analysis scope
 appended by `AppendAnalysisScope`.
 
-**GetMetricNamesByServerAsync**: Fetches the metric name dictionary.
+**GetMetricNamesByServerAsync**: Fetches the metric name dictionary, reading every page of the
+metrics search.
 
 - *Parameters*: `string serverUrl`, `CancellationToken`.
 - *Returns*: `Task<IReadOnlyDictionary<string, string>>` — maps metric key to display name.
 - *Preconditions*: None.
-- *Postconditions*: Returns a non-null dictionary; may be empty if the API returns no metrics.
+- *Postconditions*: Returns a non-null dictionary holding the names from every page; may be empty
+  if the API returns no metrics. Metrics without a key or name are left out, so the report falls
+  back to the raw key for them.
 
-Calls `/api/metrics/search`.
+Calls `/api/metrics/search?ps=500&p={pageNumber}` for pages 1, 2, and so on, using
+`MetricsPageSize` (500, the largest page size the server accepts) to keep the number of requests
+low. The endpoint reports paging as the top-level `total`, `p`, and `ps` fields rather than the
+`paging` object of the issues and hot-spots endpoints, so it does not use `FetchPaginatedAsync`.
+The private static helper `AddMetricNames` adds the names of one page and returns the number of
+metrics on it, and the private static helper `HasMoreMetricPages` reports whether
+`total > max(p, pageNumber) * ps`. The loop stops when a page has no metrics, or when `total` or
+`ps` is missing or `ps` is not positive (treated as the last page). Because the page number only
+increases, a server that ignores the page parameter cannot cause an endless loop.
 
 **GetIssuesAsync**: Fetches all open and confirmed issues for the project using pagination.
 

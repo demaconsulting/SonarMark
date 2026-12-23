@@ -21,6 +21,8 @@ N/A - standard test environment.
   them, else the reason phrase, else the status code name; a non-JSON body never hides the HTTP
   error.
 - Issue and hot-spot pagination accumulates results across all pages into a single list.
+- Metric names are read from every page of the metrics search, using the top-level `total`, `p`,
+  and `ps` fields; a response without those fields, or an empty page, ends the retrieval.
 - A provided token produces a Base64-encoded Basic Authorization header; no token produces no
   Authorization header.
 - A pull request is sent, URL-encoded, as the `pullRequest` query parameter in place of `branch` on
@@ -89,6 +91,32 @@ returns results across two pages, the client accumulates all items into a single
 `SonarQualityResult`, confirming that hot-spot pagination works correctly.
 This scenario is tested by
 `SonarQubeClient_GetQualityResultByBranchAsync_HotSpotsPaginatedAcrossTwoPages_AccumulatesAllHotSpots`.
+
+**ValidMetricsResponseReturnsFriendlyMetricNames**: When the mock `/api/metrics/search` endpoint
+returns a metric with a key and a name, the returned `SonarQualityResult` maps the key to the name in
+`MetricNames`, confirming that metric names are parsed from the response.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_ValidMetricsResponse_ReturnsFriendlyMetricNames`.
+
+**MetricsPaginatedAcrossTwoPagesReturnsMetricNamesFromAllPages**: When the mock `/api/metrics/search`
+endpoint reports `total` 2 and `ps` 1, and the metric `new_reliability_rating` of a quality gate
+condition is listed only on page 2, `MetricNames` holds the names from both pages, and the two
+metrics requests carry `ps=500` with `p=1` and `p=2`, confirming that every page is read (the
+regression of issue #205).
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsPaginatedAcrossTwoPages_ReturnsMetricNamesFromAllPages`.
+
+**MetricsResponseWithoutPagingReadsSinglePage**: When the metrics response has no `total`, `p`, or
+`ps` fields, exactly one metrics request is made and its metric name is returned, confirming that a
+response without paging fields is treated as the only page.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_MetricsResponseWithoutPaging_ReadsSinglePage`.
+
+**EmptyMetricsPageWithLargeTotalStopsPaging**: When the first metrics page is empty but its `total`
+claims 1000 metrics at one per page, exactly one metrics request is made and `MetricNames` is empty,
+confirming that an empty page ends the retrieval so a misbehaving server cannot cause an endless loop.
+This scenario is tested by
+`SonarQubeClient_GetQualityResultByBranchAsync_EmptyMetricsPageWithLargeTotal_StopsPaging`.
 
 **ReturnsQualityGateStatus**: `GetQualityResultByBranchAsync` with a fully configured mock handler
 returns a `SonarQualityResult` whose quality gate status, project name, and metric conditions match the

@@ -56,6 +56,24 @@ sections:
                 tests:
                   - SonarQubeClient_GetQualityResultByBranchAsync_ValidMetricsResponse_ReturnsFriendlyMetricNames
 
+              - id: SonarMark-Server-AllMetricNames
+                title: >-
+                  The tool shall retrieve the human-readable names of all metrics defined on the
+                  SonarQube/SonarCloud server, including when the server returns them across multiple
+                  pages.
+                justification: |
+                  The metrics search endpoint returns its results in pages (100 metrics per page by
+                  default), and servers define more metrics than fit on one page; SonarCloud defines
+                  over 170. Reading only the first page leaves metrics such as new_reliability_rating
+                  without a name, so the conditions table shows the raw key instead of a friendly
+                  label (issue #205). Reading every page ensures every quality gate condition can be
+                  labeled, while a response that reports no further pages, or an empty page, ends the
+                  retrieval so a misbehaving server cannot stall the tool.
+                tests:
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsPaginatedAcrossTwoPages_ReturnsMetricNamesFromAllPages
+                  - SonarQubeClient_GetQualityResultByBranchAsync_MetricsResponseWithoutPaging_ReadsSinglePage
+                  - SonarQubeClient_GetQualityResultByBranchAsync_EmptyMetricsPageWithLargeTotal_StopsPaging
+
               - id: SonarMark-Server-AuthToken
                 title: When an authentication token is supplied, the HTTP client shall include a Basic Authorization header on all API requests.
                 justification: |

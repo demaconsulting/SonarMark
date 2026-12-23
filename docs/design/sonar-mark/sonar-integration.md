@@ -44,7 +44,7 @@ instance. The subsystem contains three units: `SonarQubeClient` (the HTTP client
    `context.HttpClientFactory`) and calls `GetQualityResultByBranchAsync`.
 2. `GetQualityResultByBranchAsync` makes five sequential async HTTP calls: project name from
    `/api/components/show`, quality gate status from `/api/qualitygates/project_status`,
-   metric names from `/api/metrics/search`, paginated issues from `/api/issues/search`, and
+   paginated metric names from `/api/metrics/search`, paginated issues from `/api/issues/search`, and
    paginated hot-spots from `/api/hotspots/search`. The quality gate, issues, and hot-spots
    requests carry the `pullRequest` query parameter when a pull request is given, else the
    `branch` query parameter when a branch is given; the project name and metric names do not

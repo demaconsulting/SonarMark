@@ -63,7 +63,9 @@ This scenario is tested by `SonarMark_HotSpotsRetrieval`.
 
 **MarkdownReportGeneration**: The system combines quality gate status, issues, and hot-spots into a single
 complete markdown report and writes it to the path specified by `--report`, confirming that all system
-components collaborate correctly to produce the final deliverable.
+components collaborate correctly to produce the final deliverable. The mock server returns the metric
+names in two pages, and the report must show the friendly names of both quality gate conditions,
+confirming that metric names are read from every page.
 This scenario is tested by `SonarMark_MarkdownReportGeneration`.
 
 **ValidateFlagOutputsHeaderAndSummary**: When invoked with `--validate`, the system runs self-tests and

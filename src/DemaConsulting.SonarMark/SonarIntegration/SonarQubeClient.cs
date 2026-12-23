@@ -44,6 +44,11 @@ namespace DemaConsulting.SonarMark.SonarIntegration;
 internal sealed class SonarQubeClient : IDisposable
 {
     /// <summary>
+    ///     Page size requested from the metrics search API; 500 is the largest size the server accepts
+    /// </summary>
+    private const int MetricsPageSize = 500;
+
+    /// <summary>
     ///     HTTP client for making API requests
     /// </summary>
     private readonly HttpClient _httpClient;
@@ -555,63 +560,126 @@ internal sealed class SonarQubeClient : IDisposable
     }
 
     /// <summary>
-    ///     Gets metric names from the SonarQube/SonarCloud API
+    ///     Gets metric names from the SonarQube/SonarCloud API, reading every page of the metrics search
     /// </summary>
     /// <param name="serverUrl">Server URL</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Dictionary mapping metric keys to friendly names</returns>
     /// <exception cref="InvalidOperationException">Thrown when response is invalid</exception>
     /// <exception cref="JsonException">Thrown when the response body contains malformed JSON.</exception>
+    /// <remarks>
+    ///     The metrics search API is paginated (100 metrics per page by default), so reading only the
+    ///     first page left the names of later metrics, such as <c>new_reliability_rating</c>, unknown.
+    ///     Unlike the issues and hot-spots APIs, it reports paging as the top-level <c>total</c>,
+    ///     <c>p</c>, and <c>ps</c> fields rather than a <c>paging</c> object. The loop stops when a page
+    ///     has no metrics or the paging fields show no further pages, and the page number only ever
+    ///     increases, so a server that ignores the page parameter cannot cause an endless loop.
+    /// </remarks>
     private async Task<IReadOnlyDictionary<string, string>> GetMetricNamesByServerAsync(
         string serverUrl,
         CancellationToken cancellationToken)
     {
-        // Build API URL for metrics search
-        var url = $"{serverUrl.TrimEnd('/')}/api/metrics/search";
+        // Build API URL for metrics search with the largest page size to minimize requests
+        var baseUrl = $"{serverUrl.TrimEnd('/')}/api/metrics/search?ps={MetricsPageSize}";
 
-        // Fetch metrics from server
-        using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            // Report the server's own explanation of the failure, not just the status code
-            var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
-            throw new InvalidOperationException(
-                $"HTTP {(int)response.StatusCode} error from server: {detail}");
-        }
-
-        // Parse JSON response
-        var content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        using var jsonDoc = JsonDocument.Parse(content);
-
-        // Extract metrics array from response
-        var root = jsonDoc.RootElement;
-        if (!root.TryGetProperty("metrics", out var metricsElement))
-        {
-            throw new InvalidOperationException("Invalid metrics response: missing 'metrics' property");
-        }
-
-        // Build dictionary of metric keys to friendly names
+        // Accumulate metric names across all pages
         var metricNames = new Dictionary<string, string>();
-        if (metricsElement.ValueKind == JsonValueKind.Array)
+        var pageNumber = 1;
+
+        do
         {
-            foreach (var metric in metricsElement.EnumerateArray())
+            // Fetch the current page from the server
+            var url = $"{baseUrl}&p={pageNumber}";
+            using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
             {
-                var key = metric.TryGetProperty("key", out var keyElement)
-                    ? keyElement.GetString()
-                    : null;
+                // Report the server's own explanation of the failure, not just the status code
+                var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException(
+                    $"HTTP {(int)response.StatusCode} error from server: {detail}");
+            }
 
-                var name = metric.TryGetProperty("name", out var nameElement)
-                    ? nameElement.GetString()
-                    : null;
+            // Parse JSON response
+            var content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            using var jsonDoc = JsonDocument.Parse(content);
 
-                if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(name))
-                {
-                    metricNames[key] = name;
-                }
+            // Extract metrics array from response
+            var root = jsonDoc.RootElement;
+            if (!root.TryGetProperty("metrics", out var metricsElement))
+            {
+                throw new InvalidOperationException("Invalid metrics response: missing 'metrics' property");
+            }
+
+            // Add the names on this page, and stop when the page is empty or it is the last page
+            var metricCount = AddMetricNames(metricsElement, metricNames);
+            if (metricCount == 0 || !HasMoreMetricPages(root, pageNumber))
+            {
+                break;
+            }
+
+            pageNumber++;
+        }
+        while (true);
+
+        return metricNames;
+    }
+
+    /// <summary>
+    ///     Adds the key-to-name entries of one page of the metrics search to a dictionary
+    /// </summary>
+    /// <param name="metricsElement">Metrics JSON array element of one page</param>
+    /// <param name="metricNames">Dictionary that receives the entries</param>
+    /// <returns>Number of metrics on the page, including metrics that have no key or name</returns>
+    private static int AddMetricNames(JsonElement metricsElement, Dictionary<string, string> metricNames)
+    {
+        if (metricsElement.ValueKind != JsonValueKind.Array)
+        {
+            return 0;
+        }
+
+        var metricCount = 0;
+        foreach (var metric in metricsElement.EnumerateArray())
+        {
+            metricCount++;
+
+            var key = metric.TryGetProperty("key", out var keyElement)
+                ? keyElement.GetString()
+                : null;
+
+            var name = metric.TryGetProperty("name", out var nameElement)
+                ? nameElement.GetString()
+                : null;
+
+            if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(name))
+            {
+                metricNames[key] = name;
             }
         }
 
-        return metricNames;
+        return metricCount;
+    }
+
+    /// <summary>
+    ///     Determines whether more pages remain from the top-level paging fields of a metrics search response
+    /// </summary>
+    /// <param name="root">Root JSON element of the metrics search response</param>
+    /// <param name="pageNumber">Page number that was requested</param>
+    /// <returns>
+    ///     True if <c>total</c> exceeds the metrics read so far; false when it does not or when
+    ///     <c>total</c> or <c>ps</c> is missing or not a positive number (treated as the last page)
+    /// </returns>
+    private static bool HasMoreMetricPages(JsonElement root, int pageNumber)
+    {
+        var total = GetIntProperty(root, "total");
+        var pageSize = GetIntProperty(root, "ps");
+        if (total is null || pageSize is null || pageSize <= 0)
+        {
+            return false;
+        }
+
+        // Never move backwards: use the requested page when the reported page is missing or lower
+        var pageIndex = Math.Max(pageNumber, GetIntProperty(root, "p") ?? pageNumber);
+        return total.Value > (long)pageIndex * pageSize.Value;
     }
 
     /// <summary>
