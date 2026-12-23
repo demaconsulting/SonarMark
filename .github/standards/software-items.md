@@ -99,7 +99,7 @@ dash-separated IDs. Examples covering all three forms:
     (integration/usage design), `docs/verification/ots/{ots-name}.md`
   - System design documentation records which runtime OTS items each system depends on
 - **OTS tool**: build, test, documentation, or compliance tooling that never ships (e.g.
-  ReqStream, ReviewMark, SysML2Tools, TextLint, Pandoc)
+  ReqStream, ReviewMark, SysML2Tools, TextLint, PrintMark)
   - Verified by evidence produced in CI: the tool's self-validation results (e.g. `--validate --results`),
     or for a test framework (e.g. xUnit) the test run itself; not by tests written for the tool
   - Artifacts: `docs/reqstream/ots/tools/{tool-name}.yaml`, `docs/design/ots/tools/{tool-name}.md`

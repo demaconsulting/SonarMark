@@ -73,6 +73,7 @@ words:
   - thirdparty
   - unidirectionality
   - venv
+  - Visio
   - yamlfix
 
 # Exclude common build artifacts, dependencies, and vendored third-party code

@@ -94,7 +94,7 @@ VSTest runs `dotnet test <path> --logger trx`; both write results to `artifacts/
   afterwards. A scoped run never substitutes for the full gate; say which gates ran in your report.
 - **Documentation-only changes** need no build. Run `pwsh ./fix.ps1 -Changed`, then
   `pwsh ./lint.ps1 -All` before the pull request.
-- **Do not guess switches.** Run `pwsh ./<script> -Help` when unsure; a call without a scope fails.
+- **Do not guess switches.** Run the script with no arguments (or `-Help`) to see its usage.
 
 # Modifying the Scripts (ALL Agents)
 
