@@ -49,6 +49,12 @@ internal sealed class SonarQubeClient : IDisposable
     private const int MetricsPageSize = 500;
 
     /// <summary>
+    ///     Page size assumed when an issues or hot-spots <c>paging</c> object omits <c>pageSize</c>; matches
+    ///     the <c>ps=100</c> those requests send
+    /// </summary>
+    private const int DefaultPagingPageSize = 100;
+
+    /// <summary>
     ///     HTTP client for making API requests
     /// </summary>
     private readonly HttpClient _httpClient;
@@ -367,25 +373,8 @@ internal sealed class SonarQubeClient : IDisposable
             pullRequest);
 
         // Delegate to the shared pagination helper, accumulating all issue pages
-        return await FetchPaginatedAsync(baseUrl, "issues", ParseIssues, cancellationToken)
+        return await FetchPaginatedAsync(baseUrl, "issues", ParseIssue, HasMorePagesInPagingObject, cancellationToken)
             .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    ///     Parses issues from a JSON array element
-    /// </summary>
-    /// <param name="issuesElement">Issues JSON array element</param>
-    /// <returns>List of parsed issues</returns>
-    private static List<SonarIssue> ParseIssues(JsonElement issuesElement)
-    {
-        if (issuesElement.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        return issuesElement.EnumerateArray()
-            .Select(ParseIssue)
-            .ToList();
     }
 
     /// <summary>
@@ -435,7 +424,7 @@ internal sealed class SonarQubeClient : IDisposable
             pullRequest);
 
         // Delegate to the shared pagination helper, accumulating all hot-spot pages
-        return await FetchPaginatedAsync(baseUrl, "hotspots", ParseHotSpots, cancellationToken)
+        return await FetchPaginatedAsync(baseUrl, "hotspots", ParseHotSpot, HasMorePagesInPagingObject, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -445,19 +434,37 @@ internal sealed class SonarQubeClient : IDisposable
     /// <typeparam name="T">Type of item returned per page</typeparam>
     /// <param name="baseUrl">Base URL including all query parameters except the page number</param>
     /// <param name="itemsPropertyName">JSON property name that holds the items array on each page</param>
-    /// <param name="parseItems">Function that parses a JSON array element into a list of items</param>
+    /// <param name="parseItem">
+    ///     Function that parses one element of the items array; returns null for an element that holds
+    ///     no usable item, which is then left out of the result but still counts as a page entry
+    /// </param>
+    /// <param name="hasMorePages">
+    ///     Function that decides from the root element of a page and the requested page number whether
+    ///     more pages remain, because each endpoint reports paging in its own way
+    /// </param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>List of all items accumulated across all pages</returns>
     /// <exception cref="InvalidOperationException">Thrown when an HTTP error occurs or the items property is missing</exception>
     /// <exception cref="JsonException">Thrown when a response body contains malformed JSON.</exception>
+    /// <remarks>
+    ///     Requests <c>&amp;p=1</c>, <c>&amp;p=2</c>, and so on until <paramref name="hasMorePages"/> reports the
+    ///     last page. Whatever the endpoint reports, the loop also stops when a page adds no new entries:
+    ///     an empty page, or a page whose entries all repeat earlier ones (as from a server or proxy that
+    ///     ignores the page parameter and returns the same page again). Entries are compared by their raw
+    ///     JSON, so a repeated entry is never added twice. These guards keep a misbehaving server from
+    ///     making the loop run forever.
+    /// </remarks>
     private async Task<List<T>> FetchPaginatedAsync<T>(
         string baseUrl,
         string itemsPropertyName,
-        Func<JsonElement, List<T>> parseItems,
+        Func<JsonElement, T?> parseItem,
+        Func<JsonElement, int, bool> hasMorePages,
         CancellationToken cancellationToken)
+        where T : class
     {
-        // Accumulate results across all pages
+        // Accumulate results across all pages, remembering every entry seen to detect repeated pages
         var allItems = new List<T>();
+        var seenEntries = new HashSet<string>(StringComparer.Ordinal);
         var pageNumber = 1;
 
         do
@@ -478,22 +485,35 @@ internal sealed class SonarQubeClient : IDisposable
             using var jsonDoc = JsonDocument.Parse(content);
             var root = jsonDoc.RootElement;
 
-            // Extract and accumulate items from the current page
+            // Extract the items array of the current page
             if (!root.TryGetProperty(itemsPropertyName, out var itemsElement))
             {
                 throw new InvalidOperationException(
                     $"Invalid response: missing '{itemsPropertyName}' property");
             }
 
-            allItems.AddRange(parseItems(itemsElement));
-
-            // Check paging information to determine if more pages remain
-            if (!root.TryGetProperty("paging", out var pagingElement))
+            // Parse and accumulate only the entries not seen on an earlier page
+            var newEntryCount = 0;
+            if (itemsElement.ValueKind == JsonValueKind.Array)
             {
-                break;
+                foreach (var entry in itemsElement.EnumerateArray())
+                {
+                    if (!seenEntries.Add(entry.GetRawText()))
+                    {
+                        continue;
+                    }
+
+                    newEntryCount++;
+                    var item = parseItem(entry);
+                    if (item != null)
+                    {
+                        allItems.Add(item);
+                    }
+                }
             }
 
-            if (!HasMorePages(pagingElement, pageNumber))
+            // Stop on a page that adds nothing new, or when the endpoint reports the last page
+            if (newEntryCount == 0 || !hasMorePages(root, pageNumber))
             {
                 break;
             }
@@ -506,40 +526,90 @@ internal sealed class SonarQubeClient : IDisposable
     }
 
     /// <summary>
-    ///     Determines whether additional pages remain based on the paging element of a SonarQube API response.
+    ///     Determines whether more pages remain from the <c>paging</c> object of an issues or hot-spots response
     /// </summary>
-    /// <param name="pagingElement">The paging JSON element from the API response.</param>
-    /// <param name="pageNumber">The current page number (used as fallback when pageIndex is absent).</param>
-    /// <returns>True if more pages remain; otherwise false.</returns>
-    private static bool HasMorePages(JsonElement pagingElement, int pageNumber)
+    /// <param name="root">Root JSON element of the response</param>
+    /// <param name="pageNumber">Page number that was requested</param>
+    /// <returns>True if more pages remain; false when they do not or the <c>paging</c> object is missing</returns>
+    private static bool HasMorePagesInPagingObject(JsonElement root, int pageNumber)
     {
-        var pageIndex = pagingElement.TryGetProperty("pageIndex", out var pageIndexElement)
-            ? pageIndexElement.GetInt32()
-            : pageNumber;
-        var pageSize = pagingElement.TryGetProperty("pageSize", out var pageSizeElement)
-            ? pageSizeElement.GetInt32()
-            : 100;
-        var total = pagingElement.TryGetProperty("total", out var totalElement)
-            ? totalElement.GetInt32()
-            : 0;
-        return total > pageIndex * pageSize;
+        return root.TryGetProperty("paging", out var pagingElement) &&
+               HasMorePages(pagingElement, pageNumber, "pageIndex", pageNumber, "pageSize", DefaultPagingPageSize);
     }
 
     /// <summary>
-    ///     Parses hot-spots from a JSON array element
+    ///     Determines whether more pages remain from the top-level <c>total</c>, <c>p</c>, and <c>ps</c>
+    ///     fields of a metrics search response
     /// </summary>
-    /// <param name="hotSpotsElement">Hot-spots JSON array element</param>
-    /// <returns>List of parsed hot-spots</returns>
-    private static List<SonarHotSpot> ParseHotSpots(JsonElement hotSpotsElement)
+    /// <param name="root">Root JSON element of the response</param>
+    /// <param name="pageNumber">Page number that was requested</param>
+    /// <returns>
+    ///     True if more pages remain; false when they do not or <c>total</c>, <c>p</c>, or <c>ps</c> is missing
+    /// </returns>
+    private static bool HasMorePagesInTopLevelFields(JsonElement root, int pageNumber)
     {
-        if (hotSpotsElement.ValueKind != JsonValueKind.Array)
+        return HasMorePages(root, pageNumber, "p", null, "ps", null);
+    }
+
+    /// <summary>
+    ///     Determines whether more pages remain from the paging fields of a response
+    /// </summary>
+    /// <param name="pagingElement">JSON element that holds the <c>total</c>, page index, and page size fields</param>
+    /// <param name="pageNumber">Page number that was requested; used when the reported page index is lower</param>
+    /// <param name="pageIndexName">Name of the page index field</param>
+    /// <param name="defaultPageIndex">Page index used when the page index field is missing; null ends paging</param>
+    /// <param name="pageSizeName">Name of the page size field</param>
+    /// <param name="defaultPageSize">Page size used when the page size field is missing; null ends paging</param>
+    /// <returns>
+    ///     True if <c>total</c> exceeds the items covered by the pages read so far; false when it does not,
+    ///     when <c>total</c> is missing, when the page size is not positive, when a field without a default
+    ///     is missing, or when any of the fields is present but not a 32-bit integer (treated as the last page)
+    /// </returns>
+    private static bool HasMorePages(
+        JsonElement pagingElement,
+        int pageNumber,
+        string pageIndexName,
+        int? defaultPageIndex,
+        string pageSizeName,
+        int? defaultPageSize)
+    {
+        if (!TryGetPagingValue(pagingElement, "total", 0, out var total) ||
+            !TryGetPagingValue(pagingElement, pageSizeName, defaultPageSize, out var pageSize) ||
+            !TryGetPagingValue(pagingElement, pageIndexName, defaultPageIndex, out var pageIndex) ||
+            pageSize <= 0)
         {
-            return [];
+            return false;
         }
 
-        return hotSpotsElement.EnumerateArray()
-            .Select(ParseHotSpot)
-            .ToList();
+        // Never move backwards: use the requested page when the reported page is lower
+        return total > (long)Math.Max(pageNumber, pageIndex) * pageSize;
+    }
+
+    /// <summary>
+    ///     Reads one paging field of a response
+    /// </summary>
+    /// <param name="element">JSON element that holds the field</param>
+    /// <param name="propertyName">Field name</param>
+    /// <param name="defaultValue">Value used when the field is missing; null when the field is required</param>
+    /// <param name="value">Field value, or <paramref name="defaultValue"/> when the field is missing</param>
+    /// <returns>
+    ///     False when the field is present but not a 32-bit integer, or missing without a default; otherwise true
+    /// </returns>
+    private static bool TryGetPagingValue(JsonElement element, string propertyName, int? defaultValue, out int value)
+    {
+        if (!element.TryGetProperty(propertyName, out var property))
+        {
+            value = defaultValue ?? 0;
+            return defaultValue.HasValue;
+        }
+
+        if (property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out value))
+        {
+            return true;
+        }
+
+        value = 0;
+        return false;
     }
 
     /// <summary>
@@ -565,15 +635,14 @@ internal sealed class SonarQubeClient : IDisposable
     /// <param name="serverUrl">Server URL</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Dictionary mapping metric keys to friendly names</returns>
-    /// <exception cref="InvalidOperationException">Thrown when response is invalid</exception>
+    /// <exception cref="InvalidOperationException">Thrown when response is invalid or an HTTP error occurs</exception>
     /// <exception cref="JsonException">Thrown when the response body contains malformed JSON.</exception>
     /// <remarks>
     ///     The metrics search API is paginated (100 metrics per page by default), so reading only the
     ///     first page left the names of later metrics, such as <c>new_reliability_rating</c>, unknown.
     ///     Unlike the issues and hot-spots APIs, it reports paging as the top-level <c>total</c>,
-    ///     <c>p</c>, and <c>ps</c> fields rather than a <c>paging</c> object. The loop stops when a page
-    ///     has no metrics or the paging fields show no further pages, and the page number only ever
-    ///     increases, so a server that ignores the page parameter cannot cause an endless loop.
+    ///     <c>p</c>, and <c>ps</c> fields rather than a <c>paging</c> object, so the shared
+    ///     <see cref="FetchPaginatedAsync{T}"/> loop is given <see cref="HasMorePagesInTopLevelFields"/>.
     /// </remarks>
     private async Task<IReadOnlyDictionary<string, string>> GetMetricNamesByServerAsync(
         string serverUrl,
@@ -582,105 +651,45 @@ internal sealed class SonarQubeClient : IDisposable
         // Build API URL for metrics search with the largest page size to minimize requests
         var baseUrl = $"{serverUrl.TrimEnd('/')}/api/metrics/search?ps={MetricsPageSize}";
 
-        // Accumulate metric names across all pages
+        // Fetch every page of metrics through the shared pagination helper
+        var metrics = await FetchPaginatedAsync(
+                baseUrl,
+                "metrics",
+                ParseMetricName,
+                HasMorePagesInTopLevelFields,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // Build dictionary of metric keys to friendly names
         var metricNames = new Dictionary<string, string>();
-        var pageNumber = 1;
-
-        do
+        foreach (var metric in metrics)
         {
-            // Fetch the current page from the server
-            var url = $"{baseUrl}&p={pageNumber}";
-            using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                // Report the server's own explanation of the failure, not just the status code
-                var detail = await GetHttpErrorDetailAsync(response, cancellationToken).ConfigureAwait(false);
-                throw new InvalidOperationException(
-                    $"HTTP {(int)response.StatusCode} error from server: {detail}");
-            }
-
-            // Parse JSON response
-            var content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            using var jsonDoc = JsonDocument.Parse(content);
-
-            // Extract metrics array from response
-            var root = jsonDoc.RootElement;
-            if (!root.TryGetProperty("metrics", out var metricsElement))
-            {
-                throw new InvalidOperationException("Invalid metrics response: missing 'metrics' property");
-            }
-
-            // Add the names on this page, and stop when the page is empty or it is the last page
-            var metricCount = AddMetricNames(metricsElement, metricNames);
-            if (metricCount == 0 || !HasMoreMetricPages(root, pageNumber))
-            {
-                break;
-            }
-
-            pageNumber++;
+            metricNames[metric.Key] = metric.Name;
         }
-        while (true);
 
         return metricNames;
     }
 
     /// <summary>
-    ///     Adds the key-to-name entries of one page of the metrics search to a dictionary
+    ///     Parses the key and friendly name of a single metric from a JSON element
     /// </summary>
-    /// <param name="metricsElement">Metrics JSON array element of one page</param>
-    /// <param name="metricNames">Dictionary that receives the entries</param>
-    /// <returns>Number of metrics on the page, including metrics that have no key or name</returns>
-    private static int AddMetricNames(JsonElement metricsElement, Dictionary<string, string> metricNames)
+    /// <param name="metric">Metric JSON element</param>
+    /// <returns>Parsed metric name, or null when the metric has no key or no name</returns>
+    private static MetricName? ParseMetricName(JsonElement metric)
     {
-        if (metricsElement.ValueKind != JsonValueKind.Array)
-        {
-            return 0;
-        }
-
-        var metricCount = 0;
-        foreach (var metric in metricsElement.EnumerateArray())
-        {
-            metricCount++;
-
-            var key = metric.TryGetProperty("key", out var keyElement)
-                ? keyElement.GetString()
-                : null;
-
-            var name = metric.TryGetProperty("name", out var nameElement)
-                ? nameElement.GetString()
-                : null;
-
-            if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(name))
-            {
-                metricNames[key] = name;
-            }
-        }
-
-        return metricCount;
+        var key = GetNullableStringProperty(metric, "key");
+        var name = GetNullableStringProperty(metric, "name");
+        return string.IsNullOrEmpty(key) || string.IsNullOrEmpty(name)
+            ? null
+            : new MetricName(key, name);
     }
 
     /// <summary>
-    ///     Determines whether more pages remain from the top-level paging fields of a metrics search response
+    ///     Key and friendly name of a metric read from the metrics search
     /// </summary>
-    /// <param name="root">Root JSON element of the metrics search response</param>
-    /// <param name="pageNumber">Page number that was requested</param>
-    /// <returns>
-    ///     True if <c>total</c> exceeds the metrics read so far; false when it does not or when
-    ///     <c>total</c> or <c>ps</c> is missing or not a positive number (treated as the last page)
-    /// </returns>
-    private static bool HasMoreMetricPages(JsonElement root, int pageNumber)
-    {
-        var total = GetIntProperty(root, "total");
-        var pageSize = GetIntProperty(root, "ps");
-        if (total is null || pageSize is null || pageSize <= 0)
-        {
-            return false;
-        }
-
-        // Never move backwards: use the requested page when the reported page is missing or lower
-        var pageIndex = Math.Max(pageNumber, GetIntProperty(root, "p") ?? pageNumber);
-        return total.Value > (long)pageIndex * pageSize.Value;
-    }
+    /// <param name="Key">Metric key, for example <c>new_coverage</c></param>
+    /// <param name="Name">Friendly name, for example <c>Coverage on New Code</c></param>
+    private sealed record MetricName(string Key, string Name);
 
     /// <summary>
     ///     Builds the detail text that explains why the server rejected a request
@@ -827,13 +836,14 @@ internal sealed class SonarQubeClient : IDisposable
     /// </summary>
     /// <param name="element">JSON element</param>
     /// <param name="propertyName">Property name</param>
-    /// <returns>Property value or null if missing or not a number</returns>
+    /// <returns>Property value or null if missing or not a 32-bit integer</returns>
     private static int? GetIntProperty(JsonElement element, string propertyName)
     {
         if (element.TryGetProperty(propertyName, out var property) &&
-            property.ValueKind == JsonValueKind.Number)
+            property.ValueKind == JsonValueKind.Number &&
+            property.TryGetInt32(out var value))
         {
-            return property.GetInt32();
+            return value;
         }
 
         return null;

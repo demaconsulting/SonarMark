@@ -19,6 +19,9 @@ pull request, and assembles them into a `SonarQualityResult` instance.
 **MetricsPageSize**: `const int` (500) — page size requested from the metrics search, the
 largest the server accepts.
 
+**DefaultPagingPageSize**: `const int` (100) — page size assumed when an issues or hot-spots
+`paging` object omits `pageSize`.
+
 **Thread Safety**: `SonarQubeClient` is safe for concurrent calls to
 `GetQualityResultByBranchAsync` on the same instance. `HttpClient` supports concurrent HTTP
 requests, and all shared fields are read-only after construction. `Dispose` must not be called
@@ -79,15 +82,12 @@ metrics search.
   if the API returns no metrics. Metrics without a key or name are left out, so the report falls
   back to the raw key for them.
 
-Calls `/api/metrics/search?ps=500&p={pageNumber}` for pages 1, 2, and so on, using
-`MetricsPageSize` (500, the largest page size the server accepts) to keep the number of requests
-low. The endpoint reports paging as the top-level `total`, `p`, and `ps` fields rather than the
-`paging` object of the issues and hot-spots endpoints, so it does not use `FetchPaginatedAsync`.
-The private static helper `AddMetricNames` adds the names of one page and returns the number of
-metrics on it, and the private static helper `HasMoreMetricPages` reports whether
-`total > max(p, pageNumber) * ps`. The loop stops when a page has no metrics, or when `total` or
-`ps` is missing or `ps` is not positive (treated as the last page). Because the page number only
-increases, a server that ignores the page parameter cannot cause an endless loop.
+Calls `/api/metrics/search?ps=500` using `MetricsPageSize` (500, the largest page size the server
+accepts) to keep the number of requests low, and delegates to `FetchPaginatedAsync` with the
+private static helper `ParseMetricName` (returns a private `MetricName(Key, Name)` record, or null
+for an entry without a key or name) and the paging strategy `HasMorePagesInTopLevelFields`,
+because this endpoint reports paging as the top-level `total`, `p`, and `ps` fields rather than a
+`paging` object. The parsed records are then copied into the returned dictionary.
 
 **GetIssuesAsync**: Fetches all open and confirmed issues for the project using pagination.
 
@@ -98,7 +98,8 @@ increases, a server that ignores the page parameter cannot cause an endless loop
 - *Postconditions*: Returns all matching issues; the list may be empty when no issues are present.
 
 Calls `/api/issues/search?componentKeys={projectKey}&issueStatuses=OPEN,CONFIRMED&ps=100` with the
-analysis scope appended by `AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` for pagination.
+analysis scope appended by `AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` with
+`ParseIssue` and the paging strategy `HasMorePagesInPagingObject`.
 
 **GetHotSpotsAsync**: Fetches all security hot-spots for the project using pagination.
 
@@ -110,7 +111,8 @@ analysis scope appended by `AppendAnalysisScope`. Delegates to `FetchPaginatedAs
   present.
 
 Calls `/api/hotspots/search?projectKey={projectKey}&ps=100` with the analysis scope appended by
-`AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` for pagination.
+`AppendAnalysisScope`. Delegates to `FetchPaginatedAsync` with `ParseHotSpot` and the paging
+strategy `HasMorePagesInPagingObject`.
 
 **AppendAnalysisScope**: Private static helper that selects the analysis that the quality gate,
 issues, and hot-spots requests read, so all three always read the same analysis.
@@ -137,18 +139,44 @@ sets the `Authorization: Basic {encoded}` request header on the returned client.
 is null or whitespace, no authorization header is set. Called directly by tests to verify that
 the correct authentication header is constructed.
 
-**FetchPaginatedAsync**: Generic pagination helper used for issues and hot-spots.
+**FetchPaginatedAsync**: Generic pagination helper shared by the metric names, issues, and
+hot-spots requests, so all three follow the same paging loop and termination guards.
 
 - *Parameters*: `string baseUrl` — URL with all query parameters except the page number;
   `string itemsPropertyName` — JSON array property name on each page response;
-  `Func<JsonElement, List<T>> parseItems` — page parser delegate; `CancellationToken`.
+  `Func<JsonElement, T?> parseItem` — parses one array entry, returning null for an entry that
+  holds no usable item; `Func<JsonElement, int, bool> hasMorePages` — paging strategy that decides
+  from the page's root element and the requested page number whether more pages remain;
+  `CancellationToken`. `T` is a reference type.
 - *Returns*: `Task<List<T>>` — all items accumulated across pages.
 - *Preconditions*: None.
-- *Postconditions*: All pages have been fetched; items are in server-returned order.
+- *Postconditions*: Every page up to the last one has been fetched; items are in server-returned
+  order, and an entry repeated on a later page is not added again.
 
-Appends `&p={pageNumber}` on each iteration. Reads `paging.pageIndex`, `paging.pageSize`,
-and `paging.total` from each response to determine whether more pages remain. Stops when
-`total <= pageIndex * pageSize` or when the `paging` property is absent from the response.
+Appends `&p={pageNumber}` on each iteration, starting at 1. Each entry of the items array is
+remembered by its raw JSON text; only entries not seen before are parsed and counted as new, and a
+null result of `parseItem` is left out of the list but still counts as a new entry. The loop stops
+when a page adds no new entries (an empty page, or a page that only repeats earlier entries, as
+from a server or proxy that ignores the page parameter), or when `hasMorePages` returns false.
+These guards keep a misbehaving server from making the loop run forever.
+
+**HasMorePagesInPagingObject**: Paging strategy of the issues and hot-spots endpoints. Returns
+false when the `paging` object is absent; otherwise calls `HasMorePages` with the field names
+`pageIndex` and `pageSize`, the requested page number as the default page index, and
+`DefaultPagingPageSize` (100, the `ps` those requests send) as the default page size.
+
+**HasMorePagesInTopLevelFields**: Paging strategy of the metrics search. Calls `HasMorePages` on
+the root element with the field names `p` and `ps` and no defaults, so a response without `p` or
+`ps` is the last page.
+
+**HasMorePages**: Private static helper shared by both strategies. Reads `total` (default 0), the
+page size, and the page index through `TryGetPagingValue`, using the defaults the strategy
+supplies (a null default makes a missing field end paging), and returns
+`total > max(pageIndex, pageNumber) * pageSize`, computed in 64 bits. It returns false, ending
+paging, when `total` is missing, the page size is not positive, a field without a default is
+missing, or any of the three fields is present but not a 32-bit integer (for example `1e10`,
+`1.5`, or `"1"`). Using the larger of the reported and requested page numbers means paging never
+moves backwards.
 
 #### Error Handling
 
@@ -170,11 +198,13 @@ phrase is missing under HTTP/2 and behind proxies that send a status line withou
 exception, because that exception would hide the HTTP error; cancellation still propagates as
 `OperationCanceledException`. For a successful (2xx) response, missing required JSON properties raise
 `InvalidOperationException` with a descriptive message, and malformed JSON makes `JsonDocument.Parse` raise
-`JsonException`, which propagates to the caller uncaught. Invalid arguments to `GetQualityResultByBranchAsync` (a null,
-empty, or whitespace server URL or project key) and a branch given together with a pull request raise
-`ArgumentException` (or `ArgumentNullException`); these are contract violations that the `Context` argument validation
-and `Program.ProcessSonarAnalysis` prevent before the client is called. All exceptions propagate to
-`Program.ProcessSonarAnalysis`, which catches `InvalidOperationException` and reports it via `context.WriteError`.
+`JsonException`, which propagates to the caller uncaught. Paging fields that are missing or not 32-bit integers never
+raise an exception; they end paging as described for `HasMorePages`. Invalid arguments to
+`GetQualityResultByBranchAsync` (a null, empty, or whitespace server URL or project key) and a branch given together
+with a pull request raise `ArgumentException` (or `ArgumentNullException`); these are contract violations that the
+`Context` argument validation and `Program.ProcessSonarAnalysis` prevent before the client is called. All exceptions
+propagate to `Program.ProcessSonarAnalysis`, which catches `InvalidOperationException` and reports it via
+`context.WriteError`.
 
 #### Dependencies
 

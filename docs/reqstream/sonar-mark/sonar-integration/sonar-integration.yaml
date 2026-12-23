@@ -19,7 +19,7 @@ sections:
               - SonarMark-Server-Issues
               - SonarMark-Server-HotSpots
               - SonarMark-Server-MetricNames
-              - SonarMark-Server-AllMetricNames
+              - SonarMark-Server-PagingTermination
               - SonarMark-Server-AuthToken
               - SonarMark-Server-BranchQuery
               - SonarMark-Server-PullRequestQuery
