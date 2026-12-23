@@ -60,8 +60,7 @@ includes:
   - docs/reqstream/ots/tools/versionmark.yaml
   - docs/reqstream/ots/tools/sarifmark.yaml
   - docs/reqstream/ots/tools/reviewmark.yaml
-  - docs/reqstream/ots/tools/pandoc.yaml
-  - docs/reqstream/ots/tools/weasyprint.yaml
+  - docs/reqstream/ots/tools/printmark.yaml
   - docs/reqstream/ots/tools/fileassert.yaml
   - docs/reqstream/ots/tools/sysml2tools.yaml
   - docs/reqstream/ots/tools/yamllint.yaml

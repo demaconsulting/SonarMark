@@ -17,10 +17,10 @@ SarifMark's built-in self-validation suite against mock SARIF data and records r
 ReqStream.
 
 Second, the pipeline invokes SarifMark with the CodeQL SARIF output to generate
-`docs/code_quality/generated/codeql-quality.md`. Pandoc converts this file (along with the
-SonarMark output) to HTML; if the file were absent or malformed, Pandoc would fail. WeasyPrint
-renders the result to PDF and FileAssert asserts the PDF contains expected content
-(`WeasyPrint_CodeQualityPdf`). A CI build failure at any step is evidence that SarifMark did
+`docs/code_quality/generated/codeql-quality.md`. PrintMark compiles this file (along with the
+SonarMark output) to PDF; if the file were absent, PrintMark would fail. FileAssert asserts the
+PDF contains expected content
+(`PrintMark_CodeQualityPdf`). A CI build failure at any step is evidence that SarifMark did
 not produce the required output.
 
 ### Test Scenarios

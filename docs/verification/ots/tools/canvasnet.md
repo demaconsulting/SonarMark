@@ -4,37 +4,21 @@ This document provides the verification evidence for the `CanvasNet` OTS softwar
 
 ### Required Functionality
 
-Every document definition runs `docs/filters/canvasnet.lua`, which starts `canvasnet pandoc-filter` to
-draw diagram blocks into the HTML that WeasyPrint turns into PDF. A broken filter would break or
-silently degrade every release document.
-
-`docs/images/render-hero.ps1` draws the README hero image with `canvasnet render` and checks the
-committed PNG against a fresh drawing with `canvasnet compare`.
+DemaConsulting.CanvasNet.Tool renders SVG drawings (such as the README banner) to PNG images and compares
+images, which `docs/images/render-hero.ps1` uses to draw the README banner and to check that the committed
+banner is current.
 
 ### Verification Approach
 
 CanvasNet is verified by its self-validation. The CI build-docs job runs
-`dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx` before the first document is
-compiled, which exercises the built-in test suite and records the results for ReqStream. Every Pandoc step of
-the job then runs the CanvasNet filter, and FileAssert checks each generated document.
+`dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx`, which exercises the built-in
+test suite and records the results for ReqStream. In addition, `lint.ps1` runs
+`docs/images/render-hero.ps1 -Check`, which draws `docs/images/hero.svg` with `canvasnet render`, compares the
+drawing with the committed `hero.png` with `canvasnet compare` (within a small pixel-difference tolerance), and
+fails when the committed PNG is missing or differs. A passing check shows that the renderer and the comparison
+work on the real banner and that the committed banner is current.
 
 ### Test Scenarios
-
-#### CanvasNetTool_PandocFilter
-
-**Scenario**: Self-validation runs `canvasnet pandoc-filter` on a Pandoc document with a diagram block.
-
-**Expected**: The filter replaces the block with the drawn image and exits 0.
-
-**Requirement coverage**: `SonarMark-OTS-CanvasNet-PandocFilter`.
-
-#### CanvasNetTool_RenderMermaid
-
-**Scenario**: Self-validation renders a Mermaid diagram.
-
-**Expected**: A non-empty image is written and the tool exits 0.
-
-**Requirement coverage**: `SonarMark-OTS-CanvasNet-PandocFilter`.
 
 #### CanvasNetTool_RenderSvg
 
@@ -42,7 +26,7 @@ the job then runs the CanvasNet filter, and FileAssert checks each generated doc
 
 **Expected**: A well-formed SVG file is written and the tool exits 0.
 
-**Requirement coverage**: `SonarMark-OTS-CanvasNet-PandocFilter`.
+**Requirement coverage**: `SonarMark-OTS-CanvasNet`.
 
 #### CanvasNetTool_RenderPng
 
@@ -50,7 +34,7 @@ the job then runs the CanvasNet filter, and FileAssert checks each generated doc
 
 **Expected**: A PNG file of the requested size is written and the tool exits 0.
 
-**Requirement coverage**: `SonarMark-OTS-CanvasNet-Render`.
+**Requirement coverage**: `SonarMark-OTS-CanvasNet`.
 
 #### CanvasNetTool_Compare
 
@@ -58,4 +42,4 @@ the job then runs the CanvasNet filter, and FileAssert checks each generated doc
 
 **Expected**: Identical images pass and differing images are reported with a non-zero exit code.
 
-**Requirement coverage**: `SonarMark-OTS-CanvasNet-Render`.
+**Requirement coverage**: `SonarMark-OTS-CanvasNet`.

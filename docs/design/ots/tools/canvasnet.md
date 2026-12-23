@@ -4,20 +4,24 @@ This document describes the integration and usage design for the `CanvasNet` OTS
 
 ### Purpose
 
-CanvasNet (`DemaConsulting.CanvasNet.Tool`) draws diagrams and images for the documentation. It renders the
-diagram blocks of the Markdown documents during the Pandoc conversion and draws the README hero image.
+CanvasNet (`DemaConsulting.CanvasNet.Tool`) is chosen to draw the README banner at authoring time: it renders
+the SVG source of the banner (`docs/images/hero.svg`) to the PNG image that the README shows
+(`docs/images/hero.png`), and compares a fresh drawing with the committed PNG. The documents of the
+repository are compiled by PrintMark, which draws their diagrams itself, so the CanvasNet command-line tool is
+not a part of the document pipeline.
 
 ### Features Used
 
-- **Pandoc filter**: `docs/filters/canvasnet.lua` starts `canvasnet pandoc-filter` once per document to
-  render diagram blocks (such as Mermaid) into the HTML.
-- **Rendering**: `docs/images/render-hero.ps1` renders `docs/images/hero.svg` to PNG.
-- **Image comparison**: `docs/images/render-hero.ps1` compares the committed PNG with a fresh drawing.
+- **Rendering**: `docs/images/render-hero.ps1` renders `docs/images/hero.svg` to PNG (`canvasnet render`).
+- **Image comparison**: `docs/images/render-hero.ps1 -Check` compares the committed PNG with a fresh drawing
+  against difference thresholds (`canvasnet compare`).
 - **Self-validation**: runs its built-in test suite and writes the results (`--validate --results`).
 
 ### Integration Pattern
 
-CanvasNet is installed as a `dotnet` tool via the `dotnet-tools.json` manifest. Every document definition
-lists `docs/filters/canvasnet.lua` as a Pandoc filter, so each Pandoc step of the build-docs job uses it.
-The build-docs job runs the self-validation before the first document is compiled and stores
-`artifacts/canvasnet-self-validation.trx` as OTS evidence.
+CanvasNet is installed as a `dotnet` tool via the `dotnet-tools.json` manifest. `docs/images/render-hero.ps1`
+runs `dotnet canvasnet render` to draw the banner, and with `-Check` runs `dotnet canvasnet compare` to check
+that the committed banner is current; `lint.ps1` runs the check, which fails when the committed `hero.png` is
+missing or differs from a fresh drawing of `hero.svg`. Tool qualification evidence is produced in the CI
+build-docs job by `dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx`. Each
+invocation is a single process call with no persistent state.

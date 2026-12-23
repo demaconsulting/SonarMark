@@ -110,26 +110,24 @@ sections:
 
       - id: SonarMark-Quality-DocumentationGeneration
         title: >-
-          Repository documentation shall be generated in reviewable and
-          distributable formats and validated before release.
+          Repository documentation shall be generated in a distributable format and
+          validated before release.
         justification: |
           Design, verification, review, and user-guide documentation authored in
-          Markdown must be converted into distributable formats (HTML for review,
-          PDF for archival and distribution) as part of the release pipeline, and
-          each generated document must be validated to confirm it exists, is
-          well-formed, and contains the expected content, so that a broken
-          conversion step cannot silently ship incomplete or corrupt compliance
-          documentation.
+          Markdown must be compiled into PDF for review, archival, and distribution
+          as part of the release pipeline, and each generated document must be
+          validated to confirm it exists, is well-formed, and contains the expected
+          content, so that a broken compilation step cannot silently ship incomplete
+          or corrupt compliance documentation. The README banner drawn from its SVG
+          source must also be kept current.
           This requirement is satisfied by its children: it is a non-atomic (grouping)
           requirement, and verification evidence is carried by each atomic child
           requirement's tests.
         tags: [quality]
         children:
-          - SonarMark-OTS-Pandoc
-          - SonarMark-OTS-WeasyPrint
+          - SonarMark-OTS-PrintMark
           - SonarMark-OTS-FileAssert
-          - SonarMark-OTS-CanvasNet-PandocFilter
-          - SonarMark-OTS-CanvasNet-Render
+          - SonarMark-OTS-CanvasNet
 
       - id: SonarMark-Quality-TestInfrastructure
         title: >-

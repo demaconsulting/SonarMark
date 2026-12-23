@@ -1,31 +1,24 @@
 ---
 # CanvasNet OTS Software Requirements
 #
-# Requirements for the CanvasNet diagram and image tool used by the Pandoc filter and the hero image script.
+# Requirements for the CanvasNet drawing tool used at authoring time to draw the README banner.
 
 sections:
   - title: OTS Software Requirements
     sections:
       - title: CanvasNet Requirements
         requirements:
-          - id: SonarMark-OTS-CanvasNet-PandocFilter
-            title: CanvasNet shall render the diagrams of the Markdown documents through its Pandoc filter.
+          - id: SonarMark-OTS-CanvasNet
+            title: CanvasNet shall render SVG drawings to PNG images and compare images.
             justification: |
-              Every document definition runs docs/filters/canvasnet.lua, which starts
-              'canvasnet pandoc-filter' to draw diagram blocks into the HTML that WeasyPrint turns
-              into PDF. A broken filter would break or silently degrade every release document.
+              'docs/images/render-hero.ps1' draws the README banner (docs/images/hero.png) from its SVG
+              source (docs/images/hero.svg) with 'canvasnet render', and checks that the committed PNG is
+              current with 'canvasnet compare'. A broken renderer would leave the README banner stale or
+              wrong, and a broken comparison would hide a stale banner. The documents of the repository
+              are compiled by PrintMark, which draws their diagrams itself and is covered by its own
+              requirement.
             tags: [ots]
             tests:
-              - CanvasNetTool_PandocFilter
-              - CanvasNetTool_RenderMermaid
               - CanvasNetTool_RenderSvg
-
-          - id: SonarMark-OTS-CanvasNet-Render
-            title: CanvasNet shall render an SVG drawing to PNG and compare two images.
-            justification: |
-              docs/images/render-hero.ps1 draws the README hero image with 'canvasnet render' and
-              checks the committed PNG against a fresh drawing with 'canvasnet compare'.
-            tags: [ots]
-            tests:
               - CanvasNetTool_RenderPng
               - CanvasNetTool_Compare
