@@ -45,6 +45,10 @@
          Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check'; CI reports the
          BSI TR-03183-2 status separately, for information only. -->
     <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+    <!-- The SBOM identity (SPDX documentNamespace and CycloneDX serialNumber) is random for every pack, under a
+         repository-specific namespace. -->
+    <SbomMarkRandomIdentity>true</SbomMarkRandomIdentity>
+    <SbomMarkNamespaceBaseUri>https://github.com/demaconsulting/SonarMark/sbom</SbomMarkNamespaceBaseUri>
     <!-- The decoration file credits the author of Polyfill, whose nuspec names only the package. -->
     <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
 
@@ -69,7 +73,7 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.3" PrivateAssets="all" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.2.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>

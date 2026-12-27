@@ -107,7 +107,8 @@ sections:
         tags: [quality]
         children:
           - SonarMark-OTS-SbomMark
-
+          - SonarMark-OTS-SbomMark-Extract
+          - SonarMark-OTS-SbomMark-Report
       - id: SonarMark-Quality-DocumentationGeneration
         title: >-
           Repository documentation shall be generated in a distributable format and

@@ -22,9 +22,11 @@ lacks an NTIA 2021 minimum element, fails the build. An informational step also 
 `dotnet sbommark check <package> --profile bsi-tr-03183-2` for each package; it reports the BSI
 TR-03183-2 status and never fails the job.
 
-Third, the CI build job runs `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`,
-which asserts that the package contains exactly one CycloneDX 1.6 and one SPDX 2.3 SBOM at their
-standard paths.
+Third, after `sbommark extract` the CI build job runs
+`dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that the package contains
+exactly one CycloneDX 1.6 and one SPDX 2.3 SBOM at their standard paths, and that the extraction wrote exactly one
+standalone SBOM of each format named after the package. The documentation job asserts that the dependency report
+(`sbommark report`) reached the Build Notes.
 
 ### Test Scenarios
 
@@ -52,3 +54,45 @@ standard paths.
 CycloneDX and one `_manifest/spdx_2.3/manifest.spdx.json` entry that names SPDX-2.3.
 
 **Requirement coverage**: `SonarMark-OTS-SbomMark`.
+
+#### SbomMarkTool_ExtractSidecars
+
+**Scenario**: SbomMark self-validation extracts the embedded SBOMs of a package as standalone files.
+
+**Expected**: Writes one CycloneDX and one SPDX file named after the package.
+
+**Requirement coverage**: `SonarMark-OTS-SbomMark-Extract`.
+
+#### SbomMarkTool_ExtractRoundTrip
+
+**Scenario**: SbomMark self-validation extracts the SBOMs of a package and compares them with the embedded ones.
+
+**Expected**: The extracted SBOMs match the embedded SBOMs.
+
+**Requirement coverage**: `SonarMark-OTS-SbomMark-Extract`.
+
+#### SbomMark_ExtractedSboms
+
+**Scenario**: After `sbommark extract`, FileAssert checks the standalone SBOMs next to the tool package.
+
+**Expected**: Exactly one `.cdx.json` file that names CycloneDX and one `.spdx.json` file that names SPDX-2.3 exist
+for the package.
+
+**Requirement coverage**: `SonarMark-OTS-SbomMark-Extract`.
+
+#### SbomMarkTool_ReportDependencies
+
+**Scenario**: SbomMark self-validation writes the dependency report of a package.
+
+**Expected**: The report lists the shipped components.
+
+**Requirement coverage**: `SonarMark-OTS-SbomMark-Report`.
+
+#### SbomMark_ReportBuildDependencies
+
+**Scenario**: FileAssert checks the dependency report that the documentation job generated for the Build Notes.
+
+**Expected**: The report names the Dependency Report, the Shipped Components, and the Build-Time and Development
+Dependencies sections.
+
+**Requirement coverage**: `SonarMark-OTS-SbomMark-Report`.
