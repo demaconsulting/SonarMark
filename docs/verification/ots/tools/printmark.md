@@ -14,15 +14,18 @@ PrintMark is verified by two layers of evidence from the CI build-docs job. Firs
 is compiled, the job runs `dotnet printmark --validate --results artifacts/printmark-self-validation.trx`,
 which exercises the built-in self-validation suite and records the results for ReqStream.
 
-Second, each documentation collection is compiled with `--strict`, so a compilation that completes without
-errors has also passed the PDF/A checks of PrintMark and resolved every link and anchor; a strict-mode error
-writes no PDF and fails the job. A FileAssert assertion then runs on each generated PDF: it checks that the
-file exists, carries the expected title, author, and subject metadata, has the minimum page count, and
-includes the expected text. For the design and user guide PDFs it also checks that the text contains no
-`[Image:` placeholder, which PrintMark writes for a diagram or picture it cannot find or read. A passing
-pipeline run for all scenarios constitutes evidence that the requirements are satisfied. The Requirements
-and Trace Matrix PDFs are also asserted, but those assertions run after ReqStream and are not used as
-evidence.
+Second, each documentation collection is compiled with `--strict`, which fails the build on errors and on the warnings
+that strict mode turns into errors, such as a broken link, a missing or unreadable picture, or a project or theme
+warning, and writes no PDF; some layout and content warnings (for example PM0004, PM0007, and PM0011) remain non-fatal
+warnings under `--strict` and still exit 0. A FileAssert assertion then runs on each generated PDF: it checks that the
+file exists, carries the expected title, author, and subject metadata, has the minimum page count, and includes the
+expected text. For the design and user guide PDFs it also checks that the text contains no `[Image:` placeholder, which
+PrintMark writes for a diagram or picture it cannot find or read. A passing pipeline run for all scenarios constitutes
+evidence that the requirements are satisfied. Seven of the nine assertions (Build Notes, Code Quality, Review Plan,
+Review Report, Design, Verification, and User Guide) run before ReqStream. The Requirements and Trace Matrix PDFs are
+compiled in two passes: pass 1 compiles them from the evidence generated so far and FileAssert asserts them, ReqStream
+`--enforce` then consumes that result together with the other evidence, and pass 2 compiles and asserts the final
+documents again.
 
 ### Test Scenarios
 
@@ -100,3 +103,21 @@ PrintMark could not find or read.
 **Expected**: FileAssert exits 0 for the user guide PDF document.
 
 **Requirement coverage**: `SonarMark-OTS-PrintMark`, `SonarMark-OTS-PrintMark-Diagrams`.
+
+#### PrintMark_RequirementsPdf
+
+**Scenario**: FileAssert asserts the requirements PDF file exists, carries the expected metadata, contains at
+least one page, and includes expected document content, in both passes of the requirements section.
+
+**Expected**: FileAssert exits 0 for the requirements PDF document.
+
+**Requirement coverage**: `SonarMark-OTS-PrintMark`.
+
+#### PrintMark_TraceMatrixPdf
+
+**Scenario**: FileAssert asserts the trace matrix PDF file exists, carries the expected metadata, contains at
+least one page, and includes expected document content, in both passes of the requirements section.
+
+**Expected**: FileAssert exits 0 for the trace matrix PDF document.
+
+**Requirement coverage**: `SonarMark-OTS-PrintMark`.

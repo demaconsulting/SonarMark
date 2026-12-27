@@ -262,7 +262,18 @@ jobs:
             dotnet sbommark check "$package" --profile bsi-tr-03183-2 || true
           done
 
-      # FileAssert asserts that the package carries both SBOM formats (OTS evidence for SbomMark).
+      # 'extract' writes the embedded SBOMs next to each package as standalone files that carry the SHA-512 of
+      # the package (<package>.<version>.cdx.json and .spdx.json); they are uploaded with the packages, so the
+      # release can attach them as assets.
+      - name: Extract package SBOMs with SbomMark
+        shell: bash
+        run: |
+          for package in src/DemaConsulting.SonarMark/bin/Release/*.nupkg; do
+            dotnet sbommark extract "$package" --output src/DemaConsulting.SonarMark/bin/Release
+          done
+
+      # FileAssert asserts that the package carries both SBOM formats and that the extraction wrote exactly
+      # one standalone SBOM of each format, named after the package (OTS evidence for SbomMark).
       - name: Assert package SBOMs with FileAssert
         run: >
           dotnet fileassert
@@ -286,6 +297,8 @@ jobs:
           path: |
             src/DemaConsulting.SonarMark/bin/Release/*.nupkg
             src/DemaConsulting.SonarMark/bin/Release/*.snupkg
+            src/DemaConsulting.SonarMark/bin/Release/*.cdx.json
+            src/DemaConsulting.SonarMark/bin/Release/*.spdx.json
 
   # Runs CodeQL security and quality analysis, gathering results to include
   # in the code quality report.
@@ -634,8 +647,8 @@ jobs:
         run: mkdir -p docs/generated
 
       # === CANVASNET SELF-VALIDATION ===
-      # CanvasNet draws the README banner (docs/images/render-hero.ps1, run by lint.ps1 and fix.ps1); it is not
-      # part of the document pipeline. Its self-validation runs here as the OTS evidence for that tool.
+      # CanvasNet draws the README banner (docs/images/render-hero.ps1, run by lint.ps1 and fix.ps1). Its
+      # self-validation runs here as the OTS evidence for that tool.
       # Downstream projects: Add any additional diagram tool self-validation steps here.
 
       - name: Run CanvasNet self-validation
@@ -643,6 +656,13 @@ jobs:
           dotnet canvasnet
           --validate
           --results artifacts/canvasnet-self-validation.trx
+
+      # The README banner is drawn from docs/images/hero.svg by docs/images/render-hero.ps1. -Check draws it again
+      # and fails the build when the committed docs/images/hero.png differs, which is the pipeline evidence for the
+      # CanvasNet render and compare features that the script uses.
+      - name: Check the README banner is current with CanvasNet
+        shell: bash
+        run: pwsh docs/images/render-hero.ps1 -Check
 
       # === PRINTMARK SELF-VALIDATION ===
       # PrintMark compiles every document, so its self-validation runs before the first document is compiled.
@@ -710,7 +730,7 @@ jobs:
             echo "Expected exactly one .nupkg, found ${#packages[@]}"; exit 1
           fi
           dotnet sbommark report "${packages[0]}" \
-            --depth 1 --dependencies all --group license \
+            --depth 1 --dependencies all --group license --build-dependencies \
             --output docs/build_notes/generated/sbom.md
 
       - name: Display SBOM Report
@@ -1015,12 +1035,13 @@ jobs:
           --results artifacts/fileassert-self-validation.trx
 
       # === COMPILE REQUIREMENTS AND TRACE MATRIX ===
-      # This section generates the Requirements and Trace Matrix documents. ReqStream
-      # self-validation runs here, then ReqStream --enforce consumes all previously generated
-      # TRX evidence (including FileAssert results for PrintMark and FileAssert OTS
-      # requirements). PrintMark compiles the final documents, and FileAssert
-      # validates their outputs. These final assertions do not contribute to OTS evidence but
-      # confirm the requirements pipeline produced well-formed documents.
+      # This section generates the Requirements and Trace Matrix documents, the eighth and ninth of the nine
+      # documents that PrintMark compiles. ReqStream self-validation runs here. The documents are produced in
+      # two passes because the PrintMark evidence of these two collections can only exist after they are
+      # compiled: pass 1 reports from all previously generated TRX evidence without enforcing, PrintMark compiles
+      # the two documents, and FileAssert validates them (the evidence for the PrintMark OTS requirement).
+      # Pass 2 runs ReqStream --enforce over the complete evidence, including that FileAssert result, regenerates
+      # the reports, and PrintMark and FileAssert build and validate the final documents again.
       # Downstream projects: Add any additional requirements steps here.
 
       - name: Create requirements output directories
@@ -1033,7 +1054,7 @@ jobs:
           --validate
           --results artifacts/reqstream-self-validation.trx
 
-      - name: Generate Requirements Report, Justifications, and Trace Matrix
+      - name: Generate Requirements Report, Justifications, and Trace Matrix (pass 1)
         run: >
           dotnet reqstream
           --requirements requirements.yaml
@@ -1041,9 +1062,8 @@ jobs:
           --report docs/requirements_doc/generated/requirements.md
           --justifications docs/requirements_doc/generated/justifications.md
           --matrix docs/requirements_report/generated/trace_matrix.md
-          --enforce
 
-      - name: Generate Requirements PDF with PrintMark
+      - name: Generate Requirements PDF with PrintMark (pass 1)
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -1055,7 +1075,7 @@ jobs:
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/SonarMark Requirements.pdf"
 
-      - name: Generate Trace Matrix PDF with PrintMark
+      - name: Generate Trace Matrix PDF with PrintMark (pass 1)
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -1067,10 +1087,50 @@ jobs:
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/SonarMark Trace Matrix.pdf"
 
-      - name: Assert Requirements Documents with FileAssert
+      - name: Assert Requirements Documents with FileAssert (pass 1)
         run: >
           dotnet fileassert
           --results artifacts/fileassert-requirements.trx
+          requirements
+
+      - name: Enforce requirements and regenerate the reports (pass 2)
+        run: >
+          dotnet reqstream
+          --requirements requirements.yaml
+          --tests "artifacts/**/*.trx"
+          --report docs/requirements_doc/generated/requirements.md
+          --justifications docs/requirements_doc/generated/justifications.md
+          --matrix docs/requirements_report/generated/trace_matrix.md
+          --enforce
+
+      - name: Generate Requirements PDF with PrintMark (pass 2)
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: >
+          dotnet printmark
+          --project docs/requirements_doc/printmark.yaml
+          --strict
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --output "docs/generated/SonarMark Requirements.pdf"
+
+      - name: Generate Trace Matrix PDF with PrintMark (pass 2)
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: >
+          dotnet printmark
+          --project docs/requirements_report/printmark.yaml
+          --strict
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --output "docs/generated/SonarMark Trace Matrix.pdf"
+
+      - name: Assert Requirements Documents with FileAssert (pass 2)
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-requirements-final.trx
           requirements
 
       # === UPLOAD ARTIFACTS ===
