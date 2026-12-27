@@ -19,9 +19,11 @@ through User Guide documents have been generated and before ReqStream runs, exer
 self-validation suite and recording functional test results for ReqStream.
 
 Second, FileAssert is used throughout the pipeline to validate build outputs and generated documents before
-ReqStream runs: the SonarScanner report-task file and the package SBOMs in the build job, and the Build Notes,
-Code Quality, Review Plan, Review Report, Design, Verification, and User Guide PDFs and the SVG design views in
-the build-docs job. If FileAssert were non-functional, these validation steps would fail or produce incorrect
+ReqStream enforces: the SonarScanner report-task file, the package SBOMs and the extracted SBOMs in the build job, and
+the Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, and User Guide PDFs and the SVG design
+views in the build-docs job. The Requirements and Trace Matrix PDFs are asserted after ReqStream pass 1, and that result
+is evidence that the pass 2 `reqstream --enforce` consumes; they are asserted again after pass 2. If FileAssert were
+non-functional, these validation steps would fail or produce incorrect
 results, causing `reqstream --enforce` to report missing test coverage and fail the build. A passing CI build
 therefore constitutes transitive evidence that FileAssert correctly asserted the outputs at each stage of the
 pipeline.

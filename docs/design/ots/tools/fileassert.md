@@ -29,8 +29,9 @@ FileAssert is consumed as a dotnet tool restored from the tool manifest. The tes
 - The build-docs job asserts each PDF document after PrintMark compiles it (the `build-notes`, `code-quality`,
   `code-review`, `design`, `verification`, and `user-guide` tags); the `design` group also asserts the SVG
   views that SysML2Tools renders.
-- The `requirements` group asserts the Requirements and Trace Matrix PDFs after ReqStream has run, so its
-  results are not evidence for any requirement.
+- The `requirements` group asserts the Requirements and Trace Matrix PDFs twice: after ReqStream pass 1, whose result
+  is evidence for the PrintMark requirement that the pass 2 `reqstream --enforce` consumes, and again after pass 2
+  to validate the final documents.
 
 Tool qualification evidence is produced in the build-docs job by
 `dotnet fileassert --validate --results artifacts/fileassert-self-validation.trx`. Each invocation is a single

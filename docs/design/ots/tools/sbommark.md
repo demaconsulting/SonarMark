@@ -27,10 +27,12 @@ can use them to inventory its dependencies and match them against vulnerability 
 ### Integration Pattern
 
 The MSBuild extension is a build-time package reference of the tool project (`PrivateAssets="all"`), so it never becomes
-a dependency of the tool package. The tool project sets no SBOM identity or supplier properties: the identity of the
-SBOM comes from the nuspec of the package, and its supplier defaults to the package authors. It sets
-`SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate, and
-sets `SbomMarkRandomIdentity` to `true` and `SbomMarkNamespaceBaseUri` to the SBOM namespace of the repository. It also
+a dependency of the tool package. The tool project sets no package identity or supplier properties: the identity of the
+package and of its SBOM components comes from the nuspec of the package, and the supplier defaults to the package
+authors. The document identity of each SBOM (the SPDX documentNamespace and the CycloneDX serialNumber) is separate:
+the tool project sets `SbomMarkRandomIdentity` to `true` and `SbomMarkNamespaceBaseUri` to the SBOM namespace of the
+repository, so that every pack writes a new random identity under that namespace. It also sets
+`SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate. It
 lists `SBM3046` and `SBM3049` in `WarningsNotAsErrors`, so that a stale license review stays a visible warning instead
 of failing the build. The shipped third-party packages carry reviewed concluded licenses, stated with `SbomMarkConclude`
 items in the project. The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which credits Simon
