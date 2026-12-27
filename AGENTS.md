@@ -82,7 +82,8 @@ yet cover something.
 - **`fix.ps1`** - Applies the auto-fixers (dotnet format, LintMark, YAML); a fixer run always exits 0.
 - **`build.ps1`** - Builds the solution and runs the tests (`-All` is the full build).
 - **`lint.ps1`** - Runs the lint checks (`-All` is the CI merge gate).
-- **`AGENT-NOTES.md`** - Facts agents discovered in this repository; maintained by the orchestrator agent only.
+- **`AGENT-NOTES.md`** - Facts agents discovered in this repository; the orchestrator agent alone manages its entries
+  (template-sync may only create the file or restore missing section headings).
 - **`scripts/ProjectScripts.psm1`** - PowerShell module with the scoping logic the three scripts share.
   Delivered by the Agents release zip and shared verbatim across repositories: never edit it here
   (see *Project Scripts*).
@@ -163,8 +164,9 @@ reqstream, versionmark, reviewmark, and sysml2tools.
 
 Full `build.ps1 -All` and `lint.ps1 -All` runs can take many minutes: run them once, not after every edit.
 
-- **While iterating**, use `-Changed` (or `lint.ps1`/`fix.ps1 -Check`) so only the affected work runs;
-  add `-DryRun` to see the selection without running anything
+- **While iterating**, use `-Changed` (or `lint.ps1`/`fix.ps1 -Check`, or `build.ps1 -Project` where the repository's
+  `build.ps1 -Help` lists it) so only the affected work runs; add `-DryRun` to see the selection without running
+  anything
 - **Before handing back**, run the full gates your agent requires once (`build.ps1 -All`,
   `lint.ps1 -All`); re-run them only if you change files after they pass
 - **Documentation-only changes** need no build
