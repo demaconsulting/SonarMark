@@ -29,18 +29,18 @@ can use them to inventory its dependencies and match them against vulnerability 
 The MSBuild extension is a build-time package reference of the tool project (`PrivateAssets="all"`), so it never becomes
 a dependency of the tool package. The tool project sets no package identity or supplier properties: the identity of the
 package and of its SBOM components comes from the nuspec of the package, and the supplier defaults to the package
-authors. The document identity of each SBOM (the SPDX documentNamespace and the CycloneDX serialNumber) is separate:
-the tool project sets `SbomMarkRandomIdentity` to `true` and `SbomMarkNamespaceBaseUri` to the SBOM namespace of the
-repository, so that every pack writes a new random identity under that namespace. It also sets
-`SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate. It
-lists `SBM3046` and `SBM3049` in `WarningsNotAsErrors`, so that a stale license review stays a visible warning instead
-of failing the build. The shipped third-party packages carry reviewed concluded licenses, stated with `SbomMarkConclude`
-items in the project. The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which credits Simon
-Cropp as the supplier and manufacturer of the source-only Polyfill package, whose nuspec names only the package as its
-author, and records the upstream source repository and a description of the package. The tool is multi-targeted, so the
-package ships one runtime folder per target framework, and every shipped binary is recorded under the component that
-brought it. The project references no sibling projects, so it needs neither bundled assets nor a list of published
-projects.
+authors. The document identity of each SBOM (the SPDX documentNamespace and the CycloneDX serialNumber) is separate: the
+tool project sets `SbomMarkRandomIdentity` to `true` and `SbomMarkNamespaceBaseUri` to the SBOM namespace of the
+repository, so that every pack writes a new random identity under that namespace. It also sets `SbomMarkConformance` to
+`ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate. It lists `SBM3046` and
+`SBM3049` in `WarningsNotAsErrors`, so that a stale license review stays a visible warning instead of failing the build.
+The shipped third-party packages carry reviewed concluded licenses, stated with `SbomMarkConclude` items in the project
+that have no version, so each covers every resolved version of its package and the `Declared` license is the re-review
+guard (SBM3049). The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which credits Simon Cropp as
+the supplier and manufacturer of the source-only Polyfill package, whose nuspec names only the package as its author,
+and records the upstream source repository and a description of the package. The tool is multi-targeted, so the package
+ships one runtime folder per target framework, and every shipped binary is recorded under the component that brought it.
+The project references no sibling projects, so it needs neither bundled assets nor a list of published projects.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI
 build job runs `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx`
